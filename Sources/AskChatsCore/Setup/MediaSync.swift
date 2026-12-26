@@ -62,6 +62,11 @@ public enum MediaSync {
             } catch SourceError.fileUnavailable {
                 file = nil
                 failuresInARow = 0
+            } catch is MediaTooLarge, PageFileError.tooLarge {
+                // The source answered and chose not to hand it over.
+                file = nil
+                reason = "too large"
+                failuresInARow = 0
             } catch let error as SourceError where endsTheRun(error) {
                 result.stopped = .sourceNotReady(error.errorDescription ?? notAnswering)
                 return result
@@ -72,7 +77,7 @@ public enum MediaSync {
                     return result
                 }
                 file = nil
-                reason = error is MediaTooLarge ? "too large" : "could not be read"
+                reason = "could not be read"
             }
             if let file {
                 let path = try folder.save(file.data, account: account, fileExtension: file.fileExtension)

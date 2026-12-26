@@ -29,7 +29,7 @@ private func folder(_ path: String) -> URL { URL(fileURLWithPath: path, isDirect
     @Test(arguments: [accountA, nil] as [AccountID?])
     func neverOpensASecondTab(number: AccountID?) async throws {
         let (outcome, runs) = try await open(setupSource(), tabs: .tabs([WhatsAppTab(id: "1", number: number)]))
-        #expect(outcome == .alreadyOpen && runs.isEmpty)
+        #expect(outcome == (number == nil ? .unreadableTab : .alreadyOpen) && runs.isEmpty)
     }
 
     @Test func opensWhenItCannotLookOrTheBrowserIsClosed() async throws {

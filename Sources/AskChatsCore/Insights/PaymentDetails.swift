@@ -6,7 +6,7 @@ enum PaymentDetails {
         #"(?:\breference(?: (?:number|no\.?|id|code))?\b|\bref\b\.?(?: (?:number|no\.?|id))?|\btransaction (?:id|number|no\b\.?|reference)|\btr[xn](?: (?:id|no\b\.?|number))?\b|\btxn(?: (?:id|no\b\.?|number))?\b|\boperation (?:number|no\b)|(?:الرقم|رقم) ?(?:ال)?(?:مرجعي|مرجع|عمليه|معامله|تحويل))"#)
     private static let referenceValue = Pattern(#"^ ?[:#\-.]* ?([a-z0-9]{6,32})(?![a-z0-9])"#)
     private static let referenceAlone = Pattern(#"^[:# ]*([a-z0-9]{6,32})[: ]*$"#)
-    private static let phone = Pattern(#"^(?:\+?2)?01[0125]\d{8}$"#)
+    private static let phone = Pattern(#"^(?:(?:\+|00)?2)?01[0125]\d{8}$"#)
 
     static func reference(_ lines: [PaymentText.Line]) -> String? {
         for (index, line) in lines.enumerated() {
@@ -22,14 +22,15 @@ enum PaymentDetails {
             for neighbour in [index + 1, index - 1] where lines.indices.contains(neighbour) {
                 let other = lines[neighbour]
                 guard let found = referenceAlone.first(in: other.folded), let range = found.range(1),
-                      isReference(String(other.folded[range])), !phone.matches(String(other.folded[range])) else { continue }
+                      isReference(String(other.folded[range])) else { continue }
                 return other.original(range)
             }
         }
         return nil
     }
 
-    private static func isReference(_ text: String) -> Bool { text.filter(\.isNumber).count >= 4 }
+    /// A wallet's number is often printed after "transfer number"; it names the account, not the transfer.
+    private static func isReference(_ text: String) -> Bool { text.filter(\.isNumber).count >= 4 && !phone.matches(text) }
 
     private static let months = [
         "jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec",

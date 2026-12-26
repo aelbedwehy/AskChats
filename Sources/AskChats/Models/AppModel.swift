@@ -45,6 +45,8 @@ final class AppModel {
     var confirmingAutomatic: AccountID?
     /// Something to tell that is not an error.
     var notice: String?
+    /// Modes an agent made more careful, shown until the user undoes or dismisses them.
+    var agentChanges: [AgentModeChange] = []
     var settingsTab = SettingsTab.general
     var removals: [Removal] = []
     var removedChatNames: [String: String] = [:]
@@ -73,7 +75,7 @@ final class AppModel {
         agents = AgentsModel(agents: environment.agents)
         firstRunDone = environment.preferences.flag(.firstRunDone)
         client = ArchiveClient(archive: environment.archive)
-        sync = SyncCenter(runner: environment.runner, client: client)
+        sync = SyncCenter(runner: environment.runner, client: client, preferences: environment.preferences)
         backup = BackupModel(sync: sync)
         sync.onFinish = { [weak self] in await self?.reload() }
         sync.lookAround = { [weak self] in
@@ -137,6 +139,8 @@ final class AppModel {
         } catch {
             errorMessage = error.localizedDescription
         }
+        // Once the number has another mode, what the agent did is no longer news.
+        agentChanges.removeAll { mode($0.account) != $0.mode }
         hasLoaded = true
         if sidebarSelection == nil, let first = accounts.first {
             sidebarSelection = .account(first.id)

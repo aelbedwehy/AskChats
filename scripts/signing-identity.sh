@@ -8,6 +8,10 @@
 #   signing-identity.sh export <file>     write an encrypted backup (.p12)
 #   signing-identity.sh import <file>     restore a backup, for example on a new Mac
 #   signing-identity.sh codesign <args>   run codesign with the identity
+#   signing-identity.sh unlock            unlock for one build, which then sets ASKCHATS_KEYCHAIN_UNLOCKED=1
+#   signing-identity.sh lock              lock the keychain again
+#
+# Reading the keychain's password asks you to allow it: click Allow, not Always Allow.
 #
 # For tests, ASKCHATS_SIGNING_DIR keeps the keychain and its password in that folder, so nothing
 # touches the real ones. ASKCHATS_BACKUP_PASSPHRASE answers the passphrase prompt.
@@ -41,7 +45,19 @@ store_password() {
   if [[ -n "$PASSWORD_FILE" ]]; then
     printf '%s' "$1" >"$PASSWORD_FILE"
   else
-    printf 'add-generic-password -U -a "%s" -s "%s" -w "%s"\n' "$(id -un)" "$SERVICE" "$1" | quietly
+    # An updated item keeps its old access list, so it is made anew. No program is trusted to read it (-T ""),
+    # so that nothing running as this user can sign as the app without the user's yes.
+    security delete-generic-password -a "$(id -un)" -s "$SERVICE" >/dev/null 2>&1 || true
+    printf 'add-generic-password -a "%s" -s "%s" -T "" -w "%s"\n' "$(id -un)" "$SERVICE" "$1" | quietly
+  fi
+}
+
+# Without reading it, which would ask the user.
+has_password() {
+  if [[ -n "$PASSWORD_FILE" ]]; then
+    [[ -f "$PASSWORD_FILE" ]]
+  else
+    security find-generic-password -a "$(id -un)" -s "$SERVICE" >/dev/null 2>&1
   fi
 }
 
@@ -51,7 +67,7 @@ identity_sha1() {
 
 find_identity() {
   [[ -f "$KEYCHAIN" ]] || return 1
-  keychain_password >/dev/null || return 1
+  has_password || return 1
   local sha
   sha="$(identity_sha1)"
   [[ -n "$sha" ]] || return 1
@@ -77,16 +93,26 @@ unlock() {
   printf 'unlock-keychain -p "%s" "%s"\n' "$password" "$KEYCHAIN" | quietly || fail "could not unlock $KEYCHAIN"
 }
 
+lock() {
+  [[ ! -f "$KEYCHAIN" ]] || security lock-keychain "$KEYCHAIN"
+}
+
+after_signing() {
+  security list-keychains -d user -s ${ORIGINAL[@]+"${ORIGINAL[@]}"}
+  [[ -n "${ASKCHATS_KEYCHAIN_UNLOCKED:-}" ]] || lock
+}
+
 # codesign only finds identities in the search list, so the keychain joins it for one command.
 # The list is put back exactly as it was, also when the command fails.
 run_codesign() {
   find_identity >/dev/null || fail "there is no signing identity yet. Run $0 first."
-  unlock
+  # A build unlocks once for all its signatures, and locks when it ends.
+  [[ -n "${ASKCHATS_KEYCHAIN_UNLOCKED:-}" ]] || unlock
   local sha
   sha="$(identity_sha1)"
   search_list
   ORIGINAL=(${LIST[@]+"${LIST[@]}"})
-  trap 'security list-keychains -d user -s ${ORIGINAL[@]+"${ORIGINAL[@]}"}' EXIT
+  trap after_signing EXIT
   trap 'exit 130' INT TERM
   security list-keychains -d user -s ${ORIGINAL[@]+"${ORIGINAL[@]}"} "$KEYCHAIN"
   codesign --sign "$sha" --keychain "$KEYCHAIN" "$@"
@@ -143,6 +169,7 @@ CONF
     -out "$WORK/identity.p12" -passout env:PASS
   mkdir -p "$(dirname "$KEYCHAIN")"
   install_identity "$WORK/identity.p12" "$passphrase"
+  lock
   find_identity
 }
 
@@ -184,6 +211,7 @@ export_backup() {
   local temporary
   temporary="$($OPENSSL rand -hex 24)"
   unlock
+  trap 'lock; rm -rf "$WORK"' EXIT
   printf 'export -k "%s" -t identities -f pkcs12 -P "%s" -o "%s"\n' "$KEYCHAIN" "$temporary" "$WORK/identity.p12" |
     quietly || fail "could not read the identity from its keychain"
   rewrap "$WORK/identity.p12" "$temporary" "$output" "$PASSPHRASE" \
@@ -203,6 +231,7 @@ import_backup() {
   rewrap "$input" "$PASSPHRASE" "$WORK/identity.p12" "$temporary"
   mkdir -p "$(dirname "$KEYCHAIN")"
   install_identity "$WORK/identity.p12" "$temporary"
+  lock
   find_identity
 }
 
@@ -212,5 +241,7 @@ case "${1:-create}" in
   export) export_backup "${2:-}" ;;
   import) import_backup "${2:-}" ;;
   codesign) shift; run_codesign "$@" ;;
+  unlock) find_identity >/dev/null || fail "there is no signing identity yet. Run $0 first."; unlock ;;
+  lock) lock ;;
   *) fail "unknown command: $1" ;;
 esac

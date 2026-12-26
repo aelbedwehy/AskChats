@@ -20,15 +20,18 @@ enum PaymentAmounts {
     private static let currencyBefore = Pattern(#"(?<![\p{L}])("# + currencyWords + #")\.? ?[:\-]? ?$"#)
     private static let currencyAlone = Pattern(#"^("# + currencyWords + #")\.?$"#)
 
-    private static let number = Pattern(#"(?<![\p{L}\d.,+])\d+(?:[.,]\d+)*(?!\d)"#)
+    /// Arabic writes "the", "with" and "and" onto the number: "ال500", "بـ500" (the stretch mark is already gone).
+    private static let number = Pattern(
+        #"(?<![\d.,+])(?:(?<!\p{L})|(?<=(?<![\p{L}\d])(?:[وف]|[وف]?(?:ال|بال|ب|لل|ل))))\d+(?:[.,]\d+)*(?!\d)"#)
     private static let amountLabel = Pattern(
         #"amount|total|you sent|you paid|\bsent\b|\bpaid\b|transferred|المبلغ|مبلغ|قيمه|اجمالي|تحويل|حولت|دفعت|بعت|[7h]aw+[ae]*lt|dafa?3"#)
     private static let notAmountBefore = Pattern(
         #"(?:\bfees?|\bbalance|\bcharges?|رسوم|مصاريف|عموله|رصيد\p{L}*)(?: \p{L}+){0,2} ?[:\-]? ?(?:egp |جنيه )?$"#)
 
-    /// Things made of digits that are never money, removed before looking.
+    /// Things made of digits that are never money, removed before looking. An open-ended run is only tried from
+    /// its start, or a long run of one character takes quadratic time.
     private static let noise: [Pattern] = [
-        Pattern(#"[\w.\-]+@[\w.\-]+"#),
+        Pattern(#"(?<![\w.\-])[\w.\-]+@[\w.\-]+"#),
         Pattern(#"(?<!\d)(?:\+ ?|00)?2?[ \-]?01[0125](?:[ \-]?\d){8}(?!\d)"#),
         Pattern(#"\+\d(?:[ \-]?\d){7,}"#),
         Pattern(#"(?<!\d)\d{1,4}[/\-]\d{1,2}[/\-]\d{1,4}(?!\d)"#),
@@ -36,8 +39,8 @@ enum PaymentAmounts {
         Pattern(#"\d{1,2} ?(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?,? ?\d{4}"#),
         Pattern(#"(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.? \d{1,2},? \d{4}"#),
         Pattern(#"\d{1,2} (?:يناير|فبراير|مارس|ابريل|مايو|يونيو|يوليو|اغسطس|سبتمبر|اكتوبر|نوفمبر|ديسمبر),? \d{4}"#),
-        Pattern(#"\d+(?:\.\d+)? ?%"#),
-        Pattern(#"[*x•#]{2,} ?\d+"#),
+        Pattern(#"(?<![\d.])\d+(?:\.\d+)? ?%"#),
+        Pattern(#"(?<![*x•#])[*x•#]{2,} ?\d+"#),
     ]
 
     /// The candidates of every line; fee and balance figures are left out.

@@ -15,6 +15,8 @@ final class DeletionModel: Identifiable {
     var before: Date
     private(set) var chats: [ChatSummary] = []
     private(set) var preview: RemovalPreview?
+    /// The request `preview` counted, limited to the messages it saw.
+    private var previewed: RemovalRequest?
     private(set) var errorMessage: String?
     private(set) var isDeleting = false
 
@@ -52,11 +54,13 @@ final class DeletionModel: Identifiable {
     func refresh() async {
         // The old count must not stay under a button that would now delete something else.
         preview = nil
+        previewed = nil
         guard let wanted = request else { return }
         do {
             let found = try await client.previewRemoval(wanted)
             guard wanted == request else { return }
             preview = found
+            previewed = wanted.limited(to: found)
             errorMessage = nil
         } catch {
             errorMessage = error.localizedDescription
@@ -67,11 +71,11 @@ final class DeletionModel: Identifiable {
 
     /// `false` when nothing was deleted.
     func delete() async -> Bool {
-        guard canDelete, let request else { return false }
+        guard canDelete, let previewed else { return false }
         isDeleting = true
         defer { isDeleting = false }
         do {
-            return try await client.remove(request) != nil
+            return try await client.remove(previewed) != nil
         } catch {
             errorMessage = error.localizedDescription
             return false

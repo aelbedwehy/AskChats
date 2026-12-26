@@ -47,8 +47,11 @@ struct AppEnvironment: Sendable {
             freshener: Freshener(opener: opener),
             makeReader: { try SourceReaderFactory.reader(for: $0, firefox: bridge) })
 
+        var discovery = ScanEnvironment.live()
+        discovery.safariNumbers = { SafariScanner.numbers(lastReadFromSafariIn: store) }
+
         return AppEnvironment(
-            isDemo: false, archive: store, scanner: CombinedScanner(environment: .live()),
+            isDemo: false, archive: store, scanner: CombinedScanner(environment: discovery),
             runner: runner, machine: .live(),
             importer: LivePhoneImporter(store: store, media: MediaFolder(root: media)),
             agents: AgentConnectAdapter.agents(), preferences: preferences,

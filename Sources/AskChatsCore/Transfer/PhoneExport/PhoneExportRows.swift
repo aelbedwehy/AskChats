@@ -136,7 +136,7 @@ enum PhoneExportSQL {
         try index(db, rowID: kept)
     }
 
-    private static func moveSearchRow(_ db: Database, _ table: String, from: Int64, to: Int64) throws {
+    static func moveSearchRow(_ db: Database, _ table: String, from: Int64, to: Int64) throws {
         guard try Row.fetchOne(db, sql: "SELECT 1 FROM \(table) WHERE rowid = ?", arguments: [to]) == nil,
               let body = try String.fetchOne(db, sql: "SELECT body FROM \(table) WHERE rowid = ?", arguments: [from])
         else { return }

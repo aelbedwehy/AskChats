@@ -13,7 +13,8 @@ case "${1:-}" in
 esac
 # A release is always built the standard way, whatever the shell has set.
 unset ARCHS ASKCHATS_BUNDLE_ID ASKCHATS_FEED_URL ASKCHATS_PUBLIC_KEY ASKCHATS_UPDATE_TEST ASKCHATS_VERSION \
-  ASKCHATS_OUTPUT ASKCHATS_ED_KEY_FILE ASKCHATS_DOWNLOAD_PREFIX ASKCHATS_SIGNING_DIR
+  ASKCHATS_OUTPUT ASKCHATS_ED_KEY_FILE ASKCHATS_DOWNLOAD_PREFIX ASKCHATS_SIGNING_DIR ASKCHATS_KEYCHAIN_UNLOCKED \
+  ALLOW_NO_UPDATES
 
 REPO="aelbedwehy/AskChats"
 VERSION="$(cat VERSION)"
@@ -23,10 +24,13 @@ TAG="v$VERSION"
 [[ -z "$(git status --porcelain)" ]] || fail "commit or remove the changed files first (git status)."
 HEAD_COMMIT="$(git rev-parse HEAD)"
 [[ -f scripts/update-key.pub ]] || fail "scripts/update-key.pub is missing. Create the update key first."
+[[ "${ALLOW_NO_FIREFOX:-}" == 1 ]] || scripts/make-extension.sh --signed >/dev/null ||
+  fail "no signed Firefox add-on matches the extension. Run scripts/sign-extension.sh and commit Extension/signed, or set ALLOW_NO_FIREFOX=1."
 [[ -f scripts/signing-certificate.sha1 ]] ||
   fail "scripts/signing-certificate.sha1 is missing. Write the SHA-1 printed by scripts/signing-identity.sh into it."
 IDENTITY="$(scripts/signing-identity.sh find)" || fail "no signing identity. Restore it with scripts/signing-identity.sh import <file>."
 SHA1="${IDENTITY%% *}"
+trap 'scripts/signing-identity.sh lock' EXIT
 [[ "$SHA1" == "$(tr -d '[:space:]' <scripts/signing-certificate.sha1)" ]] ||
   fail "this is not the certificate of earlier releases, so users would lose their permissions. Restore the backup."
 

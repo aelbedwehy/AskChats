@@ -53,13 +53,16 @@ public enum NewMessages {
         archivedPath, mediaText.text AS pictureText
         """
 
-    /// Without a cursor this gives the newest `limit` messages and a cursor for what comes after them.
+    /// Without a cursor this gives the `limit` messages sent last, and a cursor for what is archived after now.
     public static func since(
         _ store: ArchiveStore, _ cursor: String? = nil, accounts: [AccountID]? = nil, limit: Int = 200
     ) throws -> NewMessagePage {
         let after = try cursor.map(rowID)
         return try store.database.read { db in
-            let newest = try Int64.fetchOne(db, sql: "SELECT MAX(id) FROM message") ?? 0
+            // Deleted rows count too: their IDs are not used again.
+            let newest = try Int64.fetchOne(db, sql: """
+                SELECT max(coalesce((SELECT max(id) FROM message), 0), (SELECT id FROM messageMark))
+                """) ?? 0
             let numbers = InsightSQL.within("account", try InsightSQL.accounts(db, accounts))
             let limit = min(max(limit, 0), largestPage)
             var arguments: StatementArguments = []
@@ -72,9 +75,10 @@ public enum NewMessages {
             arguments += numbers.arguments
             arguments += [after == nil ? limit : limit + 1]
             var rows = try Row.fetchAll(db, sql: """
-                SELECT \(columns) FROM message LEFT JOIN mediaText ON mediaText.messageID = message.id
+                SELECT \(columns) FROM message \(after == nil ? "INDEXED BY messageTime" : "")
+                LEFT JOIN mediaText ON mediaText.messageID = message.id
                 WHERE \(range) \(numbers.sql) AND removalID IS NULL AND kind <> 'system' AND \(InsightSQL.conversationsOnly)
-                ORDER BY message.id \(after == nil ? "DESC" : "ASC") LIMIT ?
+                ORDER BY \(after == nil ? "message.sortAt DESC, message.id DESC" : "message.id") LIMIT ?
                 """, arguments: arguments)
             let hasMore = after != nil && rows.count > limit
             if hasMore { rows.removeLast() }

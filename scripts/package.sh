@@ -6,6 +6,11 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 VERSION="${ASKCHATS_VERSION:-$(cat VERSION)}"
 DIST="${ASKCHATS_OUTPUT:-dist}"
+# Without the key no appcast is written, and a shipped build could never update itself.
+if [[ ! -f scripts/update-key.pub && -z "${ASKCHATS_PUBLIC_KEY:-}" && "${ALLOW_NO_UPDATES:-}" != 1 ]]; then
+  echo "package: scripts/update-key.pub is missing. Create the update key first, or set ALLOW_NO_UPDATES=1 for a build nobody gets." >&2
+  exit 1
+fi
 ./scripts/build-app.sh
 APP="$DIST/AskChats.app"
 STAGE="$(mktemp -d)"

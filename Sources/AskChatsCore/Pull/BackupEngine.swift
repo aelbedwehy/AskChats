@@ -75,7 +75,19 @@ private actor StoreSink: PullSink {
         self.store = store; self.account = account; self.mergedAt = mergedAt; self.onProgress = onProgress
     }
 
-    func missing(from keys: [MessageKey]) throws -> Set<MessageKey> { try store.missing(from: keys, account: account) }
-    func receive(_ batch: PullBatch) throws { result = result + (try store.merge(batch, into: account, at: mergedAt)) }
+    func missing(from keys: [MessageKey]) throws -> Set<MessageKey> {
+        try refuseIfOff()
+        return try store.missing(from: keys, account: account)
+    }
+
+    func receive(_ batch: PullBatch) throws {
+        try refuseIfOff()
+        result = result + (try store.merge(batch, into: account, at: mergedAt))
+    }
+
+    /// The user can switch a number off while a long read runs.
+    private func refuseIfOff() throws {
+        guard try store.mode(for: account) != .never else { throw BackupError.numberIsOff(account) }
+    }
     func progress(done: Int, total: Int) async { await onProgress(BackupProgress(done: done, total: total)) }
 }

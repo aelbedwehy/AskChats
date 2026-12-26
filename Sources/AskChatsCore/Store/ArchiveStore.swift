@@ -115,9 +115,11 @@ public final class ArchiveStore: Sendable {
         try database.read { db in
             let statement = try db.cachedStatement(
                 sql: "SELECT 1 FROM message WHERE account = ? AND chatID = ? AND stanzaID = ?")
+            var phones = PhoneChats(db: db, account: account)
             var missing: Set<MessageKey> = []
-            for key in keys where try Row.fetchOne(statement, arguments: [account.rawValue, key.chatID, key.stanzaID]) == nil {
-                missing.insert(key)
+            for key in keys {
+                let chatID = try phones.chatID(key.chatID)
+                if try Row.fetchOne(statement, arguments: [account.rawValue, chatID, key.stanzaID]) == nil { missing.insert(key) }
             }
             return missing
         }

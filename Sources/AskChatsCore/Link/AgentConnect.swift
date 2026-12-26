@@ -3,7 +3,7 @@ import Foundation
 /// Gives an AI agent on this Mac the AskChats tools. Only ever called from the user's click in the app.
 ///
 /// The agent's own command line is used where it has one, so that its settings stay in its own hands;
-/// otherwise its JSON file is edited, keeping everything else and leaving a dated copy of the old file.
+/// otherwise its JSON file is edited, keeping everything else and keeping a dated copy of the old file.
 public struct AgentApp: Identifiable, Sendable {
     public enum Kind: String, Sendable, CaseIterable {
         case claudeCode, codex, cursor, claudeDesktop
@@ -58,8 +58,7 @@ public struct AgentApp: Identifiable, Sendable {
         if let existing, !existing.isOurs { throw AgentConnectError.nameTaken(name) }
         if existing?.command != tool.path {
             if let configFile {
-                try AgentJSONConfig(url: configFile, date: environment.now(), timeZone: environment.timeZone)
-                    .setServer(Self.serverName, ["command": tool.path, "args": ["mcp"]])
+                try settings(configFile).setServer(Self.serverName, ["command": tool.path, "args": ["mcp"]])
             } else {
                 // Their `add` refuses a name in use, so an entry for an older copy goes first.
                 if existing != nil { try await run(removeArguments, tool: tool) }
@@ -73,8 +72,7 @@ public struct AgentApp: Identifiable, Sendable {
         if let existing = try entry() {
             guard existing.isOurs else { throw AgentConnectError.nameTaken(name) }
             if let configFile {
-                try AgentJSONConfig(url: configFile, date: environment.now(), timeZone: environment.timeZone)
-                    .setServer(Self.serverName, nil)
+                try settings(configFile).setServer(Self.serverName, nil)
             } else {
                 try await run(removeArguments, tool: URL(fileURLWithPath: existing.command))
             }
@@ -96,6 +94,10 @@ public struct AgentApp: Identifiable, Sendable {
         case .cursor: environment.home.appendingPathComponent(".cursor/mcp.json")
         case .claudeDesktop: environment.home.appendingPathComponent("Library/Application Support/Claude/claude_desktop_config.json")
         }
+    }
+
+    private func settings(_ file: URL) -> AgentJSONConfig {
+        AgentJSONConfig(url: file, date: environment.now(), timeZone: environment.timeZone, copies: environment.copies)
     }
 
     func entry() throws -> Entry? {

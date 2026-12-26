@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 /// A WhatsApp tab the Firefox extension reported.
 public struct FirefoxTab: Sendable, Equatable {
@@ -10,22 +11,50 @@ public struct FirefoxTab: Sendable, Equatable {
     let connection: Int
 }
 
+/// Whether an add-on has ever called in. A Firefox that had it only needs waiting for.
+public struct FirefoxMemory: Sendable {
+    let recall: @Sendable () -> Bool
+    let remember: @Sendable () -> Void
+
+    public init(recall: @escaping @Sendable () -> Bool, remember: @escaping @Sendable () -> Void) {
+        self.recall = recall
+        self.remember = remember
+    }
+
+    /// Forgotten when the process ends.
+    public static func inProcess() -> FirefoxMemory {
+        let connected = OSAllocatedUnfairLock(initialState: false)
+        return FirefoxMemory(recall: { connected.withLock { $0 } }, remember: { connected.withLock { $0 = true } })
+    }
+
+    /// Kept across launches.
+    public static let defaults = FirefoxMemory(
+        recall: { UserDefaults.standard.bool(forKey: "firefox.addOnConnected") },
+        remember: { UserDefaults.standard.set(true, forKey: "firefox.addOnConnected") })
+}
+
 /// The extensions connected to the app: one for each Firefox profile that has it.
 public actor FirefoxBridge {
     /// The app's bridge: `accept` fills it, discovery and the reader ask it.
-    public static let shared = FirefoxBridge()
+    public static let shared = FirefoxBridge(memory: .defaults)
 
     private var connections: [Int: LinkConnection] = [:]
     private var lastConnection = 0
     private let listTimeout: Duration
     private let callTimeout: Duration
 
-    public init(listTimeout: Duration = .seconds(10), callTimeout: Duration = .seconds(150)) {
+    private let memory: FirefoxMemory
+
+    public init(
+        listTimeout: Duration = .seconds(10), callTimeout: Duration = .seconds(150), memory: FirefoxMemory = .inProcess()
+    ) {
+        self.memory = memory
         self.listTimeout = listTimeout
         self.callTimeout = callTimeout
     }
 
     public var isConnected: Bool { !connections.isEmpty }
+    public nonisolated var hasConnectedBefore: Bool { memory.recall() }
 
     /// Starts listening to a new caller of the app's socket. A caller that says it is Firefox joins the
     /// bridge and may ask nothing more; every other request goes to `otherwise`.
@@ -53,6 +82,7 @@ public actor FirefoxBridge {
 
     /// Adds a connection that has said it is Firefox, until it closes.
     public func add(_ connection: LinkConnection) async {
+        memory.remember()
         lastConnection += 1
         let id = lastConnection
         connections[id] = connection

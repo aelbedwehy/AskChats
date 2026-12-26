@@ -41,7 +41,9 @@ enum NextStep: Equatable {
         }
         if source.kind == .chromiumBrowser, !appleEvents { return .setUpChromium }
         // A closed Firefox with the helper in place may well have the add-on: a sync opens it and finds out.
-        if source.kind == .firefox, !firefox.connected, !firefox.helperInstalled || isRunning { return .setUpFirefox }
+        // One whose add-on has called in before only has to be waited for.
+        if source.kind == .firefox, !firefox.connected,
+           !firefox.helperInstalled || isRunning && source.readiness != .needsConnection { return .setUpFirefox }
         switch source.readiness {
         case .needsSetting where source.kind == .safari: return .checkAgain
         case .notSupportedYet: return .checkAgain

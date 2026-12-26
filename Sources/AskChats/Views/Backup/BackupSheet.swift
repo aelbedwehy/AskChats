@@ -101,7 +101,9 @@ struct BackupSheet: View {
 
     /// How recent the data is, when WhatsApp had not caught up, and what went wrong afterwards.
     private func remarks(_ report: SyncReport) -> [String] {
-        (report.isUpToDate ? [] : [Strings.Status.behindDetail(report.newestMessageAt)]) + report.notes
+        (report.isUpToDate ? [] : [report.isConfirmed
+            ? Strings.Status.behindDetail(report.newestMessageAt)
+            : Strings.Status.unknownDetail(report.newestMessageAt)]) + report.notes
     }
 
     private func failed(_ advice: FailureAdvice) -> some View {

@@ -39,6 +39,8 @@ public struct NumberOverview: Codable, Sendable, Hashable {
     public var label: String?
     public var mode: SyncMode
     public var lastSyncAt: Date?
+    /// The last sync that had everything WhatsApp had.
+    public var caughtUpAt: Date?
     public var archiveStartsAt: Date?
     public var stats: ActivityStats
 }
@@ -67,7 +69,7 @@ public enum Overview {
             let numbers = accounts.map { number in
                 NumberOverview(
                     account: number.id, label: number.label, mode: number.mode, lastSyncAt: number.lastSyncAt,
-                    archiveStartsAt: starts[number.id.rawValue],
+                    caughtUpAt: number.caughtUpAt, archiveStartsAt: starts[number.id.rawValue],
                     stats: tallies[number.id.rawValue, default: ActivityTally()].stats)
             }
             let total = ids.reduce(into: ActivityTally()) { $0.add(tallies[$1] ?? ActivityTally()) }
@@ -106,13 +108,14 @@ struct ArchiveNumbers {
     var label: String?
     var mode: SyncMode
     var lastSyncAt: Date?
+    var caughtUpAt: Date?
 
     static func fetch(_ db: Database) throws -> [ArchiveNumbers] {
-        try Row.fetchAll(db, sql: "SELECT id, label, mode, lastBackupAt FROM account ORDER BY id").compactMap { row in
+        try Row.fetchAll(db, sql: "SELECT id, label, mode, lastBackupAt, caughtUpAt FROM account ORDER BY id").compactMap { row in
             AccountID(rawValue: row["id"]).map {
                 ArchiveNumbers(
                     id: $0, label: row["label"], mode: SyncMode(rawValue: row["mode"]) ?? .ask,
-                    lastSyncAt: Date(stored: row["lastBackupAt"]))
+                    lastSyncAt: Date(stored: row["lastBackupAt"]), caughtUpAt: Date(stored: row["caughtUpAt"]))
             }
         }
     }

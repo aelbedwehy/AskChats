@@ -51,9 +51,19 @@ public struct SyncRunner: Sendable {
         var report = SyncReport(
             account: approval.account, source: source.title, finishedAt: .now, messages: merged,
             newestMessageAt: fresh.newestMessageAt, isUpToDate: fresh.isUpToDate)
+        report.isConfirmed = fresh.isConfirmed
+        if fresh.isUpToDate { noteCaughtUp(&report) }
         await finish(&report, settings: settings, reader: reader, onStep: onStep)
         report.finishedAt = .now
         return report
+    }
+
+    private func noteCaughtUp(_ report: inout SyncReport) {
+        do {
+            try store.setCaughtUp(report.account, at: .now)
+        } catch {
+            report.notes.append("The time of this sync could not be saved. Sync again to mark it up to date.")
+        }
     }
 
     /// The messages are stored by now, so a failure here is noted and does not undo the sync.

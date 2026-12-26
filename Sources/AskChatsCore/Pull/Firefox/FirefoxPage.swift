@@ -54,7 +54,8 @@ struct FirefoxPageFinder: PageFinder {
     func find() async throws -> PageSearch {
         guard await bridge.isConnected else {
             guard FirefoxApp.isRunning(isRunning) else { throw SourceError.notReady(.needsAppOpen) }
-            throw SourceError.notReady(.needsSetting(FirefoxSetup.extensionSteps))
+            throw SourceError.notReady(
+                bridge.hasConnectedBefore ? .needsConnection : .needsSetting(FirefoxSetup.extensionSteps))
         }
         let tabs = await bridge.tabs()
         guard !tabs.isEmpty else { throw SourceError.notReady(.needsWhatsAppTab) }

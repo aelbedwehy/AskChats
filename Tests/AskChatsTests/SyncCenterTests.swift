@@ -11,7 +11,7 @@ private func source(_ account: AccountID?, _ readiness: Readiness = .ready, kind
 }
 
 private func summary(_ account: AccountID, _ mode: SyncMode, last: Date? = nil) -> AccountSummary {
-    AccountSummary(id: account, label: nil, chatCount: 1, messageCount: 1, lastBackupAt: last, mode: mode)
+    AccountSummary(id: account, label: nil, chatCount: 1, messageCount: 1, lastBackupAt: last, mode: mode, caughtUpAt: last)
 }
 
 @Suite struct SyncPlanTests {

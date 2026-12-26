@@ -11,8 +11,8 @@ private let shop = DemoNumbers.shop
     private func state(
         minutesAgo: Double? = nil, _ progress: SyncProgress? = nil, isAsked: Bool = false
     ) -> NumberState {
-        NumberState.of(
-            lastSync: minutesAgo.map { now.addingTimeInterval(-60 * $0) }, progress: progress, isAsked: isAsked, now: now)
+        let synced = minutesAgo.map { now.addingTimeInterval(-60 * $0) }
+        return NumberState.of(lastSync: synced, caughtUp: synced, progress: progress, isAsked: isAsked, now: now)
     }
 
     @Test func aRecentSyncIsUpToDateAndAnOldOneIsOnlyDated() {
@@ -44,7 +44,7 @@ private let shop = DemoNumbers.shop
             account: shop, source: "x", finishedAt: now.addingTimeInterval(-120), messages: MergeResult(),
             newestMessageAt: now.addingTimeInterval(-7_200), isUpToDate: false)
         let behind = state(minutesAgo: 2, .done(report))
-        #expect(behind.text == "Synced 2 min ago · may be behind")
+        #expect(behind.text == "Synced 2 min ago, WhatsApp was still receiving")
         #expect(behind.detail?.contains("newest message saved is from") == true)
         report.isUpToDate = true
         #expect(state(minutesAgo: 2, .done(report)).text == "Up to date · 2 min ago")

@@ -5,9 +5,16 @@ public struct EmbeddedWhatsAppScanner: SourceScanner {
     let environment: ScanEnvironment
     let firefox: FirefoxBridge
 
-    public init(environment: ScanEnvironment, firefox: FirefoxBridge = .shared) {
+    let helperInstalled: @Sendable () -> Bool
+
+    public init(
+        environment: ScanEnvironment, firefox: FirefoxBridge = .shared,
+        helperInstalled: (@Sendable () -> Bool)? = nil
+    ) {
         self.environment = environment
         self.firefox = firefox
+        let home = environment.home
+        self.helperInstalled = helperInstalled ?? { FirefoxSetup(home: home).isInstalled }
     }
 
     public func scan() async -> [DetectedSource] { await electron() + firefoxSources() }
@@ -30,7 +37,7 @@ public struct EmbeddedWhatsAppScanner: SourceScanner {
             id: "app/\(name)/\(profile)", kind: .otherApp, appName: name, bundleID: "", profileID: profile,
             account: WhatsAppLocalStorage.account(inLevelDB: partition.appendingPathComponent("Local Storage/leveldb")),
             readiness: .notSupportedYet("AskChats cannot sync WhatsApp inside \(name) yet. "
-                + "Link this number to a supported browser to back it up."),
+                + "Link this number to a supported browser to sync it."),
             dataLocation: partition)
     }
 
@@ -42,10 +49,13 @@ public struct EmbeddedWhatsAppScanner: SourceScanner {
         if isConnected {
             for number in await firefox.tabs().compactMap(\.number) where !open.contains(number) { open.append(number) }
         }
+        // Just after a launch the add-on has not called in yet; one that did before will by itself.
+        let isExpected = firefox.hasConnectedBefore && helperInstalled()
         func readiness(_ account: AccountID?) -> Readiness {
             // A connected extension proves Firefox is running, whatever edition it is.
-            if !isConnected { return isRunning ? .needsSetting(FirefoxSetup.extensionSteps) : .needsAppOpen }
-            return account.map(open.contains) == true ? .ready : .needsWhatsAppTab
+            if isConnected { return account.map(open.contains) == true ? .ready : .needsWhatsAppTab }
+            guard isRunning else { return .needsAppOpen }
+            return isExpected ? .needsConnection : .needsSetting(FirefoxSetup.extensionSteps)
         }
 
         let stored = storedOrigins()

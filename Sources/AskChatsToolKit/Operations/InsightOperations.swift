@@ -29,6 +29,7 @@ struct InsightOperations: Sendable {
             JSONValue.record([
                 "number": .string(number.account.rawValue), "label": .text(number.label), "mode": .string(number.mode.rawValue),
                 "last_sync_at": number.lastSyncAt.map { .string(context.stamp($0)) } ?? .string("never"),
+                "caught_up_at": number.caughtUpAt.map { .string(context.stamp($0)) } ?? .string("unknown"),
                 "archive_starts_at": number.archiveStartsAt.map { .string(context.stamp($0)) },
             ]).merging(stats(number.stats, waiting: Self.waitingShown))
         }

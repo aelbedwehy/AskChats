@@ -115,7 +115,28 @@ enum MessageMerger {
         return kept
     }
 
-    private static func richness(_ message: Message) -> Int {
+    /// Two archived rows that turned out to be one message: `first` is the richer and takes what only the other
+    /// has. Where their words differ the newer ones win and the older ones are returned for the history.
+    static func joined(
+        _ first: StoredMessage, _ second: StoredMessage
+    ) -> (merged: StoredMessage, replaced: (text: String, at: Date)?) {
+        var merged = first
+        merged.message = combined(first.message, second.message, preferIncoming: false)
+        merged.message.isStarred = first.message.isStarred || second.message.isStarred
+        merged.message.isDeletedAtSource = first.message.isDeletedAtSource || second.message.isDeletedAtSource
+        merged.confirmedAt = max(first.confirmedAt, second.confirmedAt)
+        // A deletion that either copy saw for certain is no longer only inferred.
+        let isCertain = [first, second].contains { $0.message.isDeletedAtSource && $0.vanishedAt == nil }
+        merged.vanishedAt = isCertain ? nil : first.vanishedAt ?? second.vanishedAt
+        guard let one = first.message.text, let two = second.message.text, one != two else { return (merged, nil) }
+        let (older, newer) = first.versionAt <= second.versionAt ? (first, second) : (second, first)
+        merged.message.text = newer.message.text
+        merged.message.isEdited = true
+        merged.versionAt = newer.versionAt
+        return (merged, older.message.text.map { ($0, newer.versionAt) })
+    }
+
+    static func richness(_ message: Message) -> Int {
         (message.text != nil ? 4 : 0) + (message.media?.archivedPath != nil ? 2 : 0) + (message.kind != .deleted ? 1 : 0)
     }
 }

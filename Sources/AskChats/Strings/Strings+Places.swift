@@ -63,6 +63,8 @@ extension Strings {
     enum Readiness {
         static let readyHelp = "AskChats reads this WhatsApp only after you agree for this number."
         static let noTabTitle = "WhatsApp is not open"
+        static let connectingTitle = "Waiting for Firefox to connect"
+        static let connectingHelp = "The AskChats add-on connects by itself. A sync waits for it."
         static let settingTitle = "One setting is off"
         static let permissionTitle = "macOS permission needed"
         static let unsupportedTitle = "Not supported yet"

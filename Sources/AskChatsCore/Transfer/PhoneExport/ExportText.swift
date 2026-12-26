@@ -58,7 +58,7 @@ enum ExportText {
         guard var result = text, !result.isEmpty else { return "" }
         if result.contains("@") {
             // A mention is a name on the phone and a number on the web.
-            result = result.replacing(/@\u{2068}[^\u{2069}]*\u{2069}|@[0-9]{5,}/, with: "@")
+            result = result.replacing(/@\u{2068}[^\u{2068}\u{2069}]*\u{2069}|@[0-9]{5,}/, with: "@")
         }
         return SearchText.normalize(withoutMarks(result))
             .split(whereSeparator: \.isWhitespace).joined(separator: " ")

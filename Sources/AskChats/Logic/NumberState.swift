@@ -24,7 +24,7 @@ struct NumberState: Equatable {
     }
 
     static func of(
-        lastSync: Date?, progress: SyncProgress?, isAsked: Bool, now: Date, calendar: Calendar = .current
+        lastSync: Date?, caughtUp: Date? = nil, progress: SyncProgress?, isAsked: Bool, now: Date, calendar: Calendar = .current
     ) -> NumberState {
         if case .running(let step) = progress { return NumberState(text: Strings.Status.syncing(step), tone: .busy) }
         if isAsked || progress == .needsYes { return NumberState(text: Strings.Status.waitingForYou, tone: .waiting) }
@@ -33,6 +33,11 @@ struct NumberState: Equatable {
             return NumberState(text: Strings.Status.queued, tone: .busy)
         case .failed(let reason):
             return NumberState(text: reason, tone: .problem, detail: reason)
+        case .done(let report) where !report.isConfirmed:
+            let when = Strings.Status.ago(report.finishedAt, now: now, calendar: calendar)
+            return NumberState(
+                text: Strings.Status.upToNewest(when), tone: .plain,
+                detail: Strings.Status.unknownDetail(report.newestMessageAt, calendar: calendar))
         case .done(let report) where !report.isUpToDate:
             let when = Strings.Status.ago(report.finishedAt, now: now, calendar: calendar)
             return NumberState(
@@ -45,8 +50,12 @@ struct NumberState: Equatable {
         }
         guard let lastSync else { return NumberState(text: Strings.Status.never, tone: .plain) }
         let when = Strings.Status.ago(lastSync, now: now, calendar: calendar)
-        return now.timeIntervalSince(lastSync) < freshFor
-            ? NumberState(text: Strings.Status.upToDate(when), tone: .good)
+        // An older catch-up says nothing about what the last sync may have missed.
+        guard let caughtUp, caughtUp >= lastSync else {
+            return NumberState(text: Strings.Status.notConfirmed(when), tone: .plain)
+        }
+        return now.timeIntervalSince(caughtUp) < freshFor
+            ? NumberState(text: Strings.Status.upToDate(Strings.Status.ago(caughtUp, now: now, calendar: calendar)), tone: .good)
             : NumberState(text: Strings.Status.synced(when), tone: .plain)
     }
 }

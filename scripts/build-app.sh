@@ -47,8 +47,19 @@ cp LICENSE THIRD_PARTY_LICENSES.txt "$APP/Contents/Resources/"
 for bundle in "$BIN"/*.bundle; do
   if [[ -d "$bundle" ]]; then cp -R "$bundle" "$APP/Contents/Resources/"; fi
 done
-if [[ -f scripts/make-extension.sh ]]; then bash scripts/make-extension.sh; fi
-if [[ -f dist/askchats-firefox.xpi ]]; then cp dist/askchats-firefox.xpi "$APP/Contents/Resources/"; fi
+bash scripts/make-extension.sh
+# Release versions of Firefox only take an add-on Mozilla signed, and only the one made from today's sources ships.
+if SIGNED="$(scripts/make-extension.sh --signed)"; then
+  cp "$SIGNED" "$APP/Contents/Resources/askchats-firefox.xpi"
+else
+  cat >&2 <<'WARNING'
+************************************************************************
+WARNING: no signed Firefox add-on matches the current extension, so this
+build ships NONE and cannot set up Firefox. Sign it with:
+scripts/sign-extension.sh <file with the issuer> <file with the secret>
+************************************************************************
+WARNING
+fi
 if [[ -d AgentSkill ]]; then ditto AgentSkill "$APP/Contents/Resources/AgentSkill"; fi
 
 swift scripts/make-icon.swift "$ICONSET"
@@ -131,6 +142,10 @@ if IDENTITY="$(scripts/signing-identity.sh find 2>/dev/null)"; then
   APP_REQUIREMENT=(-r="designated => identifier \"$BUNDLE_ID\" and certificate leaf = H\"$SHA1\"")
   TOOL_REQUIREMENT=(-r="designated => identifier \"$BUNDLE_ID.tool\" and certificate leaf = H\"$SHA1\"")
   sign() { scripts/signing-identity.sh codesign --force --options runtime --timestamp=none "$@"; }
+  # One unlock for all the signatures below, and the keychain is locked again however the build ends.
+  scripts/signing-identity.sh unlock
+  trap 'scripts/signing-identity.sh lock' EXIT
+  export ASKCHATS_KEYCHAIN_UNLOCKED=1
 else
   cat >&2 <<'WARNING'
 ************************************************************************

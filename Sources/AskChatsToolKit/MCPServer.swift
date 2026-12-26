@@ -215,7 +215,11 @@ public actor MCPServer {
                 "type": .string("image"), "data": .string(picture.base64EncodedString()), "mimeType": .string("image/jpeg"),
             ]))
         }
-        return ["content": .array(content), "structuredContent": structured, "isError": .bool(false)]
+        var result: Fields = ["content": .array(content), "isError": .bool(false)]
+        // A client that reads the structured form shows only that, and the picture would be lost. Its facts
+        // are already in the text above.
+        if reply.picture == nil { result["structuredContent"] = structured }
+        return result
     }
 
     // MARK: Answers

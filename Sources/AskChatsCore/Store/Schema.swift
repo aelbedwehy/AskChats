@@ -9,7 +9,10 @@ enum Schema {
             try db.execute(sql: messageTables)
             try db.execute(sql: runTable)
         }
-        migrator.registerMigration("v2") { db in try db.execute(sql: upkeepTables) }
+        migrator.registerMigration("v2") { db in
+            try db.execute(sql: upkeepTables)
+            try indexMessagesAgain(db)
+        }
         return migrator
     }
 
@@ -54,6 +57,8 @@ enum Schema {
 
     /// `caughtUpAt` is the last sync that WhatsApp was up to date for; `lastBackupAt` counts every finished one.
     /// `mode` is the user's decision about a number. `removalID` marks a message the user deleted here.
+    /// `messageMark` remembers the highest row ID ever deleted: a row ID is never used twice, so a place kept in
+    /// "what is new" stays right after the newest row is folded into another.
     private static let upkeepTables = """
         ALTER TABLE account ADD COLUMN mode TEXT NOT NULL DEFAULT 'ask';
         ALTER TABLE account ADD COLUMN caughtUpAt DOUBLE;
@@ -72,7 +77,33 @@ enum Schema {
             messageID INTEGER PRIMARY KEY REFERENCES message(id) ON DELETE CASCADE, text TEXT NOT NULL, readAt DOUBLE NOT NULL
         );
         CREATE VIRTUAL TABLE mediaSearch USING fts5(body, tokenize = 'unicode61 remove_diacritics 2', prefix = '2 3');
+        CREATE TABLE messageMark (id INTEGER NOT NULL);
+        INSERT INTO messageMark (id) VALUES (0);
+        CREATE TRIGGER messageDeleted AFTER DELETE ON message BEGIN UPDATE messageMark SET id = max(id, OLD.id); END;
+        CREATE INDEX messageTime ON message (sortAt);
         """
+
+    private static let indexBatch = 2_000
+
+    /// The search spelling now folds Arabic and Persian digits, so what version 1 indexed is written again.
+    private static func indexMessagesAgain(_ db: Database) throws {
+        try db.execute(sql: "DELETE FROM messageSearch")
+        let insert = try db.makeStatement(sql: "INSERT INTO messageSearch (rowid, body) VALUES (?, ?)")
+        var last: Int64 = 0
+        while true {
+            // A batch at a time, so that a large archive is never held in memory at once.
+            let rows = try Row.fetchAll(
+                db, sql: "SELECT id, text, fileName FROM message WHERE id > ? ORDER BY id LIMIT ?",
+                arguments: [last, indexBatch])
+            guard let end = rows.last else { return }
+            for row in rows {
+                let words = [row["text"] as String?, row["fileName"] as String?].compactMap { $0 }.joined(separator: "\n")
+                let body = SearchText.normalize(words)
+                if !body.isEmpty { try insert.execute(arguments: [row["id"] as Int64, body]) }
+            }
+            last = end["id"]
+        }
+    }
 
     private static let runTable = """
         CREATE TABLE run (

@@ -16,6 +16,16 @@ extension Strings {
         }
     }
 
+    enum AgentChange {
+        static let undo = "Undo"
+        static let dismiss = "Dismiss"
+        static func text(_ name: String, _ mode: SyncMode) -> String {
+            mode == .never
+                ? "Your agent turned off syncing for \(name)."
+                : "Your agent set \(name) to ask before every sync."
+        }
+    }
+
     enum Delete {
         static let title = "Delete chats from the archive"
         static let what = "Delete"

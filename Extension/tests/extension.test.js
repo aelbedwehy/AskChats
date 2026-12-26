@@ -68,6 +68,31 @@ test('the page script refuses other operations and other numbers', async () => {
   assert.strictEqual(JSON.parse(await page('state', {}, null)).error, 'account');
 });
 
+test('a closed app is tried again within 15 seconds', () => {
+  const waits = [], disconnects = [];
+  const event = () => ({ addListener: () => {} });
+  let again = null;
+  const browser = {
+    runtime: {
+      connectNative: () => ({
+        onMessage: event(), onDisconnect: { addListener: f => disconnects.push(f) }
+      }),
+      onStartup: event(), onInstalled: event()
+    },
+    alarms: { onAlarm: event(), create: () => {} }
+  };
+  load('background.js', '0', {
+    browser,
+    setTimeout: (f, wait) => { again = f; waits.push(wait) },
+    clearTimeout: () => {}
+  });
+  for (let i = 0; i < 8; i++) {
+    disconnects[disconnects.length - 1]();
+    again();
+  }
+  assert.deepStrictEqual(waits, [2000, 4000, 8000, 15000, 15000, 15000, 15000, 15000]);
+});
+
 test('the manifest asks for nothing more than it needs', () => {
   const manifest = JSON.parse(source('manifest.json'));
   assert.deepStrictEqual(manifest.permissions, ['nativeMessaging', 'scripting', 'alarms']);

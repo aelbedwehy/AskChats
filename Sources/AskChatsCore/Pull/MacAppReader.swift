@@ -64,22 +64,28 @@ public struct MacAppReader: SourceReader {
     }
 
     /// The app says nothing about its connection, so running counts as connected, and anything new
-    /// since the last call counts as still receiving.
+    /// since the last call counts as still receiving. Only a message from someone else arriving while
+    /// this reader watches shows that it really is connected.
     public func syncState() async throws -> SyncState {
         let queue = try open()
         let mark: MacAppSyncMemory.Mark
         do {
             mark = try await queue.read { database in
-                let row = try Row.fetchOne(
-                    database, sql: "SELECT MAX(Z_PK) AS last, MAX(ZMESSAGEDATE) AS newest FROM ZWAMESSAGE")
-                return MacAppSyncMemory.Mark(lastRow: row?["last"], newest: row?["newest"])
+                let row = try Row.fetchOne(database, sql: """
+                    SELECT MAX(Z_PK) AS last, MAX(ZMESSAGEDATE) AS newest,
+                        MAX(CASE WHEN ZISFROMME IS NOT 1 THEN Z_PK END) AS incoming
+                    FROM ZWAMESSAGE
+                    """)
+                return MacAppSyncMemory.Mark(lastRow: row?["last"], newest: row?["newest"], incoming: row?["incoming"])
             }
         } catch is DatabaseError {
             throw SourceError.unexpectedData("the messages could not be read")
         }
         let running = isRunning(MacAppDatabase.bundleID)
-        let changed = seen.hasChanged(to: mark)
-        return SyncState(isConnected: running, isSyncing: running && changed, newestMessageAt: MacAppRows.date(mark.newest))
+        let look = seen.look(at: mark)
+        return SyncState(
+            isConnected: running, isSyncing: running && look.changed, newestMessageAt: MacAppRows.date(mark.newest),
+            isConfirmed: running && look.received)
     }
 
     /// Only files the app has already downloaded can be copied.
@@ -134,15 +140,19 @@ private final class MacAppSyncMemory: @unchecked Sendable {
     struct Mark: Equatable, Sendable {
         var lastRow: Int64?
         var newest: Double?
+        var incoming: Int64?
     }
 
     private let lock = NSLock()
     private var last: Mark?
+    private var received = false
 
-    func hasChanged(to mark: Mark) -> Bool {
+    /// Whether anything changed since the last look, and whether a message has arrived since the first.
+    func look(at mark: Mark) -> (changed: Bool, received: Bool) {
         lock.withLock {
             defer { last = mark }
-            return last.map { $0 != mark } ?? false
+            if let last, (mark.incoming ?? 0) > (last.incoming ?? 0) { received = true }
+            return (last.map { $0 != mark } ?? false, received)
         }
     }
 }

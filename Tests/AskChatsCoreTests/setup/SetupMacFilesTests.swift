@@ -88,7 +88,8 @@ private func request(_ stanza: String, chatID: String = chat) -> MediaRequest {
         let reader = mac.reader()
         let first = try await reader.syncState()
         #expect(first == SyncState(
-            isConnected: true, isSyncing: false, newestMessageAt: Date(timeIntervalSinceReferenceDate: 700_000_000)))
+            isConnected: true, isSyncing: false, newestMessageAt: Date(timeIntervalSinceReferenceDate: 700_000_000),
+            isConfirmed: false))
         // Older history arriving does not move the newest date, but is still arriving.
         try mac.database.message(2, stanza: "B", session: 1, date: 600_000_000)
         #expect(try await reader.syncState().isSyncing)

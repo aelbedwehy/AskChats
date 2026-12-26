@@ -6,6 +6,7 @@ struct Preferences: Sendable {
     enum Key: String {
         case files = "sync.files"
         case firstRunDone = "firstRun.done"
+        case attempts = "sync.attempts"
     }
 
     private let read: @Sendable (Key) -> [String]?

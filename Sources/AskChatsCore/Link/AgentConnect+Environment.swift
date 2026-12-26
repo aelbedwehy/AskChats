@@ -13,14 +13,17 @@ public struct AgentEnvironment: Sendable {
     public var run: @Sendable (URL, [String]) async throws -> Int32
     public var now: @Sendable () -> Date
     public var timeZone: TimeZone
+    /// Where a copy goes when keeping it beside the settings could publish it.
+    public var copies: URL
 
     public init(
         home: URL, applications: [URL], skill: URL?, find: @escaping @Sendable (String) -> URL?,
         run: @escaping @Sendable (URL, [String]) async throws -> Int32,
-        now: @escaping @Sendable () -> Date = { Date() }, timeZone: TimeZone = .current
+        now: @escaping @Sendable () -> Date = { Date() }, timeZone: TimeZone = .current, copies: URL? = nil
     ) {
         self.home = home; self.applications = applications; self.skill = skill
         self.find = find; self.run = run; self.now = now; self.timeZone = timeZone
+        self.copies = copies ?? AppFolders(root: home.appendingPathComponent("Library/Application Support/AskChats")).copies
     }
 
     public static func live() -> AgentEnvironment {

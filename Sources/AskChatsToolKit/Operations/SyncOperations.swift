@@ -194,9 +194,14 @@ struct SyncOperations: Sendable {
             if report.messages.keptAfterDeletion > 0 {
                 words += ", \(report.messages.keptAfterDeletion) deleted in WhatsApp but kept here"
             }
-            words += report.isUpToDate
-                ? ". Up to date."
-                : ". WhatsApp was still receiving from the phone, so newer messages may be missing."
+            if report.isUpToDate {
+                words += ". Up to date."
+            } else if report.isConfirmed {
+                words += ". WhatsApp was still receiving from the phone, so newer messages may be missing."
+            } else {
+                words += ". AskChats cannot tell whether the WhatsApp app was connected, so this is only up to its "
+                    + "newest message and newer messages may be missing."
+            }
             if report.filesMissing > 0 { words += " \(report.filesMissing) file(s) could not be saved." }
             explanation = words
             fields["source"] = .string(report.source)

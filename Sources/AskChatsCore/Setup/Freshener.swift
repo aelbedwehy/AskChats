@@ -17,25 +17,34 @@ public struct FreshenLimits: Sendable, Equatable {
     public var afterOpening: Duration
     /// How long a page may take to show that it is signed in.
     public var grace: Duration
+    /// How long the Firefox add-on may take to call in again, which it tries on its own.
+    public var connection: Duration
+    /// How long a tab without a number may take to load before the wanted profile is opened beside it.
+    public var tabLoading: Duration
     public var poll: Duration
 
     public init(
         total: Duration = .seconds(180), quiet: Duration = .seconds(10), afterOpening: Duration = .seconds(20),
-        grace: Duration = .seconds(45), poll: Duration = .seconds(2)
+        grace: Duration = .seconds(45), connection: Duration = .seconds(75), tabLoading: Duration = .seconds(10),
+        poll: Duration = .seconds(2)
     ) {
         self.total = total; self.quiet = quiet; self.afterOpening = afterOpening
-        self.grace = grace; self.poll = poll
+        self.grace = grace; self.connection = connection
+        self.tabLoading = tabLoading; self.poll = poll
     }
 }
 
 public struct Freshness: Sendable, Equatable {
     public var newestMessageAt: Date?
-    /// `false` when the time limit passed first.
+    /// `false` when the time limit passed first, or when the source cannot tell.
     public var isUpToDate: Bool
     public var openedWhatsApp: Bool
+    /// `false` when the source cannot tell whether WhatsApp was connected; then it is never `isUpToDate`.
+    public var isConfirmed: Bool
 
-    public init(newestMessageAt: Date?, isUpToDate: Bool, openedWhatsApp: Bool) {
+    public init(newestMessageAt: Date?, isUpToDate: Bool, openedWhatsApp: Bool, isConfirmed: Bool = true) {
         self.newestMessageAt = newestMessageAt; self.isUpToDate = isUpToDate; self.openedWhatsApp = openedWhatsApp
+        self.isConfirmed = isConfirmed
     }
 }
 
@@ -120,9 +129,30 @@ public struct Freshener: Sendable {
         _ source: DetectedSource, _ run: inout Run, _ onStep: @Sendable (FreshenStep) async -> Void
     ) async throws {
         await run.report(.openingWhatsApp, to: onStep)
-        run.didOpen = try await opener.open(source) == .opened
+        let outcome = try await opener.open(source)
+        run.didOpen = outcome == .opened
         run.openedAt = now()
+        run.unreadableTabSince = outcome == .unreadableTab ? now() : nil
         run.quietSince = nil
+    }
+
+    /// The unreadable tab had time to load and the wanted number is still not there, so it was another
+    /// profile's: the wanted one is opened, once, and given its own time.
+    private func openBeside(
+        _ source: DetectedSource, _ run: inout Run, _ onStep: @Sendable (FreshenStep) async -> Void
+    ) async throws {
+        await run.report(.openingWhatsApp, to: onStep)
+        run.didOpen = try await opener.openAnyway(source) == .opened
+        run.openedAt = now()
+        run.unreadableTabSince = nil
+        run.unreadableSince = nil
+    }
+
+    private static func mayBeAnotherProfile(_ error: any Error) -> Bool {
+        switch error as? SourceError {
+        case .accountUnreadable, .accountChanged, .notReady(.needsWhatsAppTab): true
+        default: false
+        }
     }
 
     /// Opens WhatsApp or keeps waiting; throws what waiting cannot mend.
@@ -133,9 +163,18 @@ public struct Freshener: Sendable {
         run.quietSince = nil
         run.failure = error
         let waited = run.openedAt.map { Self.since($0, now()) }
+        if let shown = run.unreadableTabSince, Self.since(shown, now()) >= limits.tabLoading,
+           Self.mayBeAnotherProfile(error) {
+            return try await openBeside(source, &run, onStep)
+        }
         switch error as? SourceError {
         case .notReady(.needsPermission), .notReady(.notSupportedYet):
             throw error
+        case .notReady(.needsConnection):
+            // The add-on calls in by itself; opening a tab would not hurry it.
+            let first = run.connectingSince ?? now()
+            run.connectingSince = first
+            if Self.since(first, now()) >= limits.connection { throw error }
         case .notReady(let readiness):
             let needsOpening = readiness == .needsAppOpen || readiness == .needsWhatsAppTab
             if waited == nil {
@@ -173,6 +212,10 @@ private struct Run {
     var newest: Date?
     var quietSince: Date?
     var unreadableSince: Date?
+    /// When a tab without a number kept the opener from opening anything.
+    var unreadableTabSince: Date?
+    var connectingSince: Date?
+    var isConfirmed = true
     var failure: (any Error)?
     var answered = false
     private var reported: FreshenStep?
@@ -183,7 +226,9 @@ private struct Run {
         if state.newestMessageAt != newest { quietSince = nil }
         newest = state.newestMessageAt
         answered = true
+        isConfirmed = state.isConfirmed
         unreadableSince = nil
+        connectingSince = nil
         if state.isConnected, !state.isSyncing {
             quietSince = quietSince ?? date
         } else {
@@ -205,6 +250,8 @@ private struct Run {
     }
 
     func freshness(isUpToDate: Bool) -> Freshness {
-        Freshness(newestMessageAt: newest, isUpToDate: isUpToDate, openedWhatsApp: didOpen)
+        Freshness(
+            newestMessageAt: newest, isUpToDate: isUpToDate && isConfirmed, openedWhatsApp: didOpen,
+            isConfirmed: isConfirmed)
     }
 }

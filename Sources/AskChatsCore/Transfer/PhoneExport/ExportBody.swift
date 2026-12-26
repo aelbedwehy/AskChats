@@ -85,15 +85,16 @@ enum ExportBody {
         guard body.contains("<") else { return nil }
         var names: [String] = []
         var caption = body
-        for match in body.matches(of: /<[\u{200E}\u{200F} ]*([^:<>\n]{1,30}):\s*([^<>\n]+?)\s*>/) {
+        // One run up to the `>`, trimmed afterwards: letting the pattern trim would make a hostile line cubic.
+        for match in body.matches(of: /<[\u{200E}\u{200F} ]*([^:<>\n]{1,30}):([^<>\n]+)>/) {
             let label = ExportText.phrase(String(match.1))
             let name = ExportText.trimmed(String(match.2))
-            guard ExportPhrases.attachedLabels.contains(label) || files.contains(name)
+            guard !name.isEmpty, ExportPhrases.attachedLabels.contains(label) || files.contains(name)
                     || name.prefixMatch(of: /[0-9]{8}-/) != nil else { continue }
             names.append(name)
             caption = caption.replacingOccurrences(of: String(match.0), with: "")
         }
-        if names.isEmpty, let match = body.wholeMatch(of: /(.+?) <[\u{200E}\u{200F}]*([^<>:]+)>/),
+        if names.isEmpty, let match = body.wholeMatch(of: /(.+?) <([^<>:]+)>/),
            ExportPhrases.attachedLabels.contains(ExportText.phrase(String(match.2))) {
             names = [ExportText.trimmed(String(match.1))]
             caption = ""
@@ -121,19 +122,20 @@ enum ExportBody {
 
     private static func location(_ body: String, isMarked: Bool) -> Part? {
         if ExportPhrases.liveLocation.contains(ExportText.phrase(body)) { return Part(kind: .location) }
-        // Most messages have no link, and the pattern below is slow to fail.
         guard body.contains("https://") else { return nil }
         let plain = ExportText.trimmed(ExportText.withoutMarks(body))
-        guard let match = plain.firstMatch(of: /https:\/\/(?:maps\.google\.com|foursquare\.com)\/\S*$/) else { return nil }
-        let before = ExportText.trimmed(String(plain[..<match.range.lowerBound]))
-        let lower = before.lowercased()
-        let label = ExportPhrases.locationLabels.first { lower.hasPrefix($0) }
+        // The link ends the message, so only the last word is searched.
+        let word = plain.lastIndex(where: \.isWhitespace).map(plain.index(after:)) ?? plain.startIndex
+        guard let link = plain[word...].firstRange(of: /https:\/\/(?:maps\.google\.com|foursquare\.com)\//) else { return nil }
+        let before = ExportText.trimmed(String(plain[..<link.lowerBound]))
+        // Only the bare label is the phone's own. Words typed after it, such as an address, stay a text message.
+        let isLabel = ExportPhrases.locationLabels.contains(before.lowercased())
         // A named place is `Name: link`, which the phone marks as its own.
         let isPlace = before.hasSuffix(":") && (isMarked || body.unicodeScalars.contains("\u{200E}"))
-        guard label != nil || isPlace else { return nil }
+        guard isLabel || isPlace else { return nil }
         var lines: [String] = []
-        if label == nil { lines.append(String(before.dropLast())) }
-        if let point = plain[match.range].firstMatch(of: /q=(-?[0-9.]+),(-?[0-9.]+)/) {
+        if !isLabel { lines.append(String(before.dropLast())) }
+        if let point = plain[link.lowerBound...].firstMatch(of: /q=(-?[0-9.]+),(-?[0-9.]+)/) {
             lines.append("\(point.1), \(point.2)")
         }
         return Part(kind: .location, text: lines.isEmpty ? nil : lines.joined(separator: "\n"))

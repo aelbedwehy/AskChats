@@ -23,12 +23,14 @@ final class SyncCenter {
 
     private let runner: any SyncRunning
     private let client: ArchiveClient
+    private let preferences: Preferences
     private var last: Task<Void, Never>?
     private var running = 0
 
-    init(runner: any SyncRunning, client: ArchiveClient) {
+    init(runner: any SyncRunning, client: ArchiveClient, preferences: Preferences = .memory()) {
         self.runner = runner
         self.client = client
+        self.preferences = preferences
     }
 
     /// An update or quit should wait while this is true.
@@ -46,23 +48,45 @@ final class SyncCenter {
         running += 1
         progress[account] = .waiting
         let job = Task { () throws -> SyncReport in
-            await previous?.value
+            try await Self.wait(for: previous)
             try Task.checkCancellation()
+            preferences.noteAttempt(account)
             let approval = try await approve()
+            // Cleared here, so that a sync stopped while queued leaves the running one's activity alone.
+            defer { activity = nil }
             activity = Activity(account: account, source: source.title, step: nil)
             progress[account] = .running(nil)
             return try await runner.run(source, approval: approval) { step in await self.follow(step, onStep) }
         }
-        last = Task { _ = try? await job.value }
+        // The next one waits for both: a job stopped in the queue ends before the ones in front of it.
+        last = Task {
+            _ = await previous?.value
+            _ = try? await job.value
+        }
         let result = await withTaskCancellationHandler { await job.result } onCancel: { job.cancel() }
         running -= 1
-        activity = nil
         switch result {
         case .success(let report): progress[account] = .done(report)
-        case .failure(let error): progress[account] = .failed(FailureAdvice(error).text)
+        // A second request for the number that is running must not mark that run as failed.
+        case .failure(let error) where activity?.account != account:
+            progress[account] = .failed(FailureAdvice(error).text)
+        case .failure: break
         }
         await onFinish()
         return try result.get()
+    }
+
+    /// Returns when `previous` is done, or throws as soon as this task is cancelled.
+    private static func wait(for previous: Task<Void, Never>?) async throws {
+        guard let previous else { return }
+        // A stream stops waiting on cancellation, which a task's value does not.
+        let (done, continuation) = AsyncStream.makeStream(of: Void.self)
+        Task {
+            await previous.value
+            continuation.finish()
+        }
+        for await _ in done {}
+        try Task.checkCancellation()
     }
 
     private func follow(_ step: SyncStep, _ onStep: @MainActor (SyncStep) -> Void) {
@@ -80,7 +104,10 @@ final class SyncCenter {
         let wanted = (accounts ?? all).uniqued()
         for account in wanted where !isActive(account) {
             let summary = known.first { $0.id == account }
-            switch SyncPlan.decide(account, summary: summary, sources: sources, trigger: trigger) {
+            let plan = SyncPlan.decide(
+                account, summary: summary, sources: sources, trigger: trigger,
+                lastAttempt: preferences.lastAttempt(account))
+            switch plan {
             case .skip: break
             case .off: progress[account] = .off
             case .failed(let reason): progress[account] = .failed(reason)

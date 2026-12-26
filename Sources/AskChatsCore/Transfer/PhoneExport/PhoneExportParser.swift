@@ -3,6 +3,8 @@ import Foundation
 /// Turns the text of an export into messages. No files, no database.
 public enum PhoneExportParser {
     private static let longestName = 80
+    /// Where a name's colon is looked for. Every colon tried costs a look at the text before it.
+    private static let nameSearch = 200
 
     /// - Parameters:
     ///   - dateOrder: The user's correction. `nil` takes what the whole file says.
@@ -70,7 +72,7 @@ public enum PhoneExportParser {
     /// `Name: words`. Without a name it is one of WhatsApp's notes.
     private static func split(_ text: String, known: Set<String>) -> (sender: String?, body: String) {
         let scalars = text.unicodeScalars
-        let firstLine = scalars.prefix { $0 != "\n" }
+        let firstLine = scalars.prefix(nameSearch).prefix { $0 != "\n" }
         var colons: [String.UnicodeScalarView.Index] = []
         for index in firstLine.indices where scalars[index] == ":" {
             let next = scalars.index(after: index)

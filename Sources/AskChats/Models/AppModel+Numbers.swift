@@ -1,6 +1,14 @@
 import AskChatsCore
 import Foundation
 
+/// A mode an agent changed without asking, which it may only do towards more careful.
+struct AgentModeChange: Identifiable, Equatable {
+    var account: AccountID
+    var previous: SyncMode
+    var mode: SyncMode
+    var id: AccountID { account }
+}
+
 /// What can be done with one number.
 extension AppModel {
     /// Numbers in an order that does not jump when one of them is synced: the named ones first.
@@ -23,7 +31,8 @@ extension AppModel {
             if case .sync(account) = question { true } else { false }
         }
         return NumberState.of(
-            lastSync: summary(account)?.lastBackupAt, progress: sync.progress[account], isAsked: isAsked, now: now)
+            lastSync: summary(account)?.lastBackupAt, caughtUp: summary(account)?.caughtUpAt,
+            progress: sync.progress[account], isAsked: isAsked, now: now)
     }
 
     /// The place that must be set up before this number can sync, when there is one.
@@ -83,6 +92,20 @@ extension AppModel {
         }
         await reload()
     }
+
+    /// A second change keeps the mode from before the first, which is what Undo should bring back.
+    func noteAgentChange(_ account: AccountID, from previous: SyncMode, to mode: SyncMode) {
+        let first = agentChanges.first { $0.account == account }?.previous
+        agentChanges.removeAll { $0.account == account }
+        agentChanges.append(AgentModeChange(account: account, previous: first ?? previous, mode: mode))
+    }
+
+    func undo(_ change: AgentModeChange) async {
+        dismiss(change)
+        await setMode(change.previous, for: change.account)
+    }
+
+    func dismiss(_ change: AgentModeChange) { agentChanges.removeAll { $0.id == change.id } }
 
     func answer(_ question: AppQuestion, yes: Bool) async {
         do {

@@ -240,7 +240,9 @@ private func toolDoneReport() -> SyncReport {
         let image = try #require(shown["content"]?.list?.first { $0["type"] == .string("image") })
         #expect(image["mimeType"] == .string("image/jpeg"))
         #expect(Data(base64Encoded: image["data"]?.text ?? "")?.prefix(2) == Data([0xFF, 0xD8]))
-        #expect(shown["structuredContent"]?["width"] == .int(1_568))
+        // With a picture there is no structured form, which some clients would show instead of the picture.
+        #expect(shown["structuredContent"] == nil)
+        #expect(shown["content"]?.list?.contains { $0["text"]?.text?.contains("\"width\":1568") == true } == true)
 
         let file = try await client.data("export", ["what": .string("payments")])
         let path = try #require(file["path"]?.text)

@@ -10,6 +10,8 @@ public struct AppFolders: Sendable, Equatable {
     /// The socket the running app listens on.
     public var link: URL { root.appendingPathComponent("link.sock") }
     public var exports: URL { root.appendingPathComponent("exports", isDirectory: true) }
+    /// Private copies of files that belong elsewhere, taken before they are changed.
+    public var copies: URL { root.appendingPathComponent("copies", isDirectory: true) }
 
     private static let name = "AskChats"
     /// The app's name up to version 0.1.0.

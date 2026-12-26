@@ -5,6 +5,8 @@ struct AgentJSONConfig {
     let url: URL
     let date: Date
     let timeZone: TimeZone
+    /// The app's private folder for copies of linked settings.
+    let copies: URL
 
     /// `nil` when the file or the server is not there.
     static func server(_ name: String, in url: URL) throws -> AgentApp.Entry? {
@@ -29,7 +31,9 @@ struct AgentJSONConfig {
         var permissions = 0o600
         if files.fileExists(atPath: file.path) {
             permissions = try files.attributesOfItem(atPath: file.path)[.posixPermissions] as? Int ?? permissions
-            try keepCopy(of: file)
+            // A linked file is often in a folder that is shared or published, such as a dotfiles repository,
+            // and the copy may hold keys.
+            try keepCopy(of: file, isLinked: file.path != url.standardizedFileURL.path)
         } else {
             try files.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         }
@@ -49,13 +53,21 @@ struct AgentJSONConfig {
     }
 
     /// `mcp.json.before-askchats-2026-12-26-140501`, never replacing an earlier copy. It may hold keys.
-    private func keepCopy(of file: URL) throws {
+    private func keepCopy(of file: URL, isLinked: Bool) throws {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.calendar = Calendar(identifier: .gregorian)
         formatter.timeZone = timeZone
         formatter.dateFormat = "yyyy-MM-dd-HHmmss"
-        let stem = "\(file.path).before-askchats-\(formatter.string(from: date))"
+        var folder = file.deletingLastPathComponent()
+        if isLinked {
+            folder = copies
+            let owner: [FileAttributeKey: Any] = [.posixPermissions: 0o700]
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: owner)
+            try FileManager.default.setAttributes(owner, ofItemAtPath: folder.path)
+        }
+        let name = "\(file.lastPathComponent).before-askchats-\(formatter.string(from: date))"
+        let stem = folder.appendingPathComponent(name).path
         var copy = stem, number = 1
         while FileManager.default.fileExists(atPath: copy) {
             number += 1

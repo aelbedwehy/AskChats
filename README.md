@@ -1,78 +1,86 @@
 # AskChats
 
-**Your WhatsApp number got blocked. The chats don't have to go with it.**
+**Ask your AI agent about your business WhatsApp chats, from every number you have.**
 
-[العربية](README.ar.md) · [Download](https://github.com/aelbedwehy/AskChats/releases) · macOS 14 or later, Apple silicon and Intel
+[العربية](README.ar.md) · [Download](https://github.com/aelbedwehy/AskChats/releases/latest) · macOS 14 or later, Apple silicon and Intel
 
-If you run a business on WhatsApp, you probably have more than one number, and sooner or later one of them gets blocked, lost or replaced. The orders, prices, addresses and promises in those chats go with it.
+A business on WhatsApp often has several numbers: sales, support, coaching. The answers you need are spread over all of them, and when a number gets blocked or replaced, its chats go with it.
 
-AskChats is a Mac app that keeps a copy of those chats on your own Mac, each number separate. When a number is gone, you open the app, pick the old number and read or search its chats.
+AskChats is a Mac app that keeps a copy of those chats on your own Mac, brings each number up to date, and lets an agent such as Claude Code, Codex or Cursor work with them. You ask in plain words:
+
+- "Sync everything, then tell me what is new."
+- "Make a table of all payments this month."
+- "Export the new customers with their numbers."
+- "Never sync this number."
 
 ![AskChats with invented demo chats](docs/screenshots/main-light.png)
 
 ## What it does
 
-- **Finds your numbers.** It lists the WhatsApp sessions already open on the Mac, in browsers and in WhatsApp for Mac.
-- **Asks before every backup.** It shows the number and waits for your yes. If another number is signed in by then, it stops without reading anything.
-- **Adds only what is new** after the first backup, looks again at the last 30 days for edits, and can remind you every week.
-- **Keeps what WhatsApp deletes.** If a message is deleted after a backup, your copy stays. It also gets a "deleted" mark if it was less than 30 days old at the next backup.
-- **Searches all your numbers at once**, in Arabic and English.
-- **Moves between Macs** with export and import.
+- **Finds your numbers.** It lists every browser on the Mac, every profile in it, and the WhatsApp Mac app.
+- **Keeps each number the way you choose:** automatic, ask every time, or never.
+- **Gets the latest messages first.** It opens WhatsApp, waits until it has caught up with your phone, then reads.
+- **Finds payments.** It saves pictures, reads the words in them on your Mac, and lists InstaPay, Vodafone Cash and bank receipts. A screenshot is not proof that money arrived, so check your account.
+- **Lists customers** across numbers: who is new, who paid, who is waiting for a reply.
+- **Exports** to Excel, CSV and contact cards.
+- **Brings in old chats** that you export from WhatsApp on your phone.
+- **Keeps what WhatsApp deletes.** You can delete from the archive yourself, and undo it for 30 days.
+- **Updates itself** from this page's releases when it opens.
 
-Everything stays on the Mac. AskChats makes no network connections, never sends messages and never marks chats as read.
+AskChats only reads. It has no way to send a message, and it never marks chats as read.
 
-![Confirming the number before a backup](docs/screenshots/confirm.png)
+## Status: beta
 
-## Status: early beta
+Version 0.2 is new. **Syncing has been tested with invented data only**, so compare your first sync with WhatsApp before you rely on it.
 
-Version 0.1 is new. Finding numbers has been tried on a real Mac. **Backing up has only been tested with invented data**, so check your first backup before you rely on it.
-
-| Where WhatsApp is open | Finds the number | Backs up |
+| Where WhatsApp is open | What it needs | Tried with real chats |
 |---|---|---|
-| Chrome | Yes | Built, tested with invented data |
-| WhatsApp for Mac | Yes, if you are in at least 3 groups (see below) | Built, tested with invented data |
-| Brave, Edge, Arc, Vivaldi, Opera | Built, not tried | Built, not tried |
-| Safari | Built, not tried. Needs an open WhatsApp tab | Built, not tried |
-| Firefox | Built, not tried | Not yet |
+| Firefox 140 or later | The AskChats add-on (one click) | Not yet |
+| Chrome | One click in AskChats and one macOS question | Not yet |
+| WhatsApp for Mac | Full Disk Access, and being in at least 3 groups | Not yet |
+| Brave, Edge, Arc, Vivaldi, Opera, Safari | Like Chrome | Not yet |
 
-WhatsApp for Mac does not say which number it belongs to, so AskChats works it out from your groups. If it cannot be sure, it shows the number as unknown and will not back it up. Use Chrome for that number instead.
+Web browsers hold only recent messages. For older ones, use **Export chat** on the phone and import the file.
 
-Photos, voice notes and files are listed with their name, type and size, but the files themselves are not saved yet. AskChats can only copy the chats WhatsApp has synced to that Mac, and it cannot recover chats from a number that was lost before its first backup.
+## Will my number be banned?
+
+Nobody can promise that it will not. WhatsApp [bans numbers linked to unofficial apps](https://faq.whatsapp.com/1217634902127718), so AskChats never links a number to itself. Your numbers stay linked to WhatsApp's own website or Mac app, and AskChats reads what is already there. That is less risky than an unofficial client, but WhatsApp has not approved it.
 
 ## Install
 
-1. Download the `.dmg` from [Releases](https://github.com/aelbedwehy/AskChats/releases), open it and drag AskChats to Applications.
+1. Download the `.dmg` from [Releases](https://github.com/aelbedwehy/AskChats/releases/latest), open it and drag AskChats to Applications.
 2. Open the app. macOS will say it cannot check it, because the app is not registered with Apple. Click **Done**.
 3. Go to **System Settings > Privacy & Security**, scroll down and click **Open Anyway**. You only do this once.
 
-## First backup
+## Connect your numbers
 
-1. Open [web.whatsapp.com](https://web.whatsapp.com) in Chrome and sign in with the number.
-2. In Chrome's menu bar, turn on **View > Developer > Allow JavaScript from Apple Events**.
-3. In AskChats, choose the number under **On this Mac** and click **Back Up**.
-4. Check the number and approve.
+1. In your browser, open [web.whatsapp.com](https://web.whatsapp.com) and link the number from your phone. For more numbers, use one browser profile for each.
+2. Open AskChats. It shows the numbers it found. Press **Set Up Firefox** or **Set Up Chrome** if it asks.
+3. Turn on the numbers to keep up to date, and press **Start**.
+4. In **Settings > Agents**, connect your agent.
 
-The Chrome setting lets any app that you allow to control Chrome run scripts in its open tabs. Turn it off between backups if you prefer.
+**Set Up Chrome** closes and reopens Chrome to turn on its "Allow JavaScript from Apple Events" setting. Other apps that you allow to control Chrome could use that setting too. You can undo it in **Settings > Browsers**.
 
 ## Your data
 
-The archive is one SQLite file in `~/Library/Application Support/AskChats/`. It is not encrypted, so turn on FileVault. Back up only numbers that are yours or that you have permission to copy, and follow the privacy rules that apply to your customers' messages.
+- The archive stays in `~/Library/Application Support/AskChats/`. It is not encrypted, so turn on FileVault.
+- **What your agent reads goes to the company that runs it**, such as Anthropic or OpenAI. Nothing else leaves the Mac. The app itself contacts only GitHub, for updates.
+- An agent can read, search, export and sync the numbers you allowed. Deleting chats and making a number automatic wait for your click in the app.
+- Sync only numbers that are yours or that you have permission to copy, and follow the privacy rules that apply to your customers' messages.
 
-## Build it yourself
-
-You need Swift 6, which comes with recent Xcode Command Line Tools (`xcode-select --install`). Xcode itself is not needed.
+## For developers
 
 ```bash
 ./scripts/test.sh          # tests
 ./scripts/build-app.sh     # dist/AskChats.app
-./scripts/package.sh       # dist/AskChats-<version>.dmg
 open -n dist/AskChats.app --args --demo   # invented chats, touches nothing real
+AskChats.app/Contents/Helpers/askchats help   # the same tools as commands
 ```
 
-[docs/DESIGN.md](docs/DESIGN.md) explains the parts and the rules the code must keep.
+You need Swift 6.2, which comes with recent Xcode Command Line Tools. [docs/DESIGN.md](docs/DESIGN.md) explains the parts and the rules the code must keep.
 
 ## License
 
-[MIT](LICENSE). AskChats uses [GRDB.swift](https://github.com/groue/GRDB.swift).
+[MIT](LICENSE). AskChats uses [GRDB.swift](https://github.com/groue/GRDB.swift) and [Sparkle](https://github.com/sparkle-project/Sparkle).
 
 AskChats is an independent project. It is not made by, connected to or endorsed by WhatsApp or Meta, and an update to WhatsApp can break it.

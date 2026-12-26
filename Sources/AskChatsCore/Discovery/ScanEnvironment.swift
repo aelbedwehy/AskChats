@@ -43,6 +43,8 @@ public struct ScanEnvironment: Sendable {
     public var home: URL
     public var isRunning: @Sendable (String) -> Bool
     public var tabs: any WhatsAppTabLookup
+    /// Numbers last read from Safari, which cannot be asked about them while it is closed.
+    public var safariNumbers: @Sendable () -> [AccountID] = { [] }
 
     public init(home: URL, isRunning: @escaping @Sendable (String) -> Bool, tabs: any WhatsAppTabLookup) {
         self.home = home; self.isRunning = isRunning; self.tabs = tabs

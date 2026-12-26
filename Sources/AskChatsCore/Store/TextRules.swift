@@ -14,7 +14,7 @@ extension String {
     var nonEmpty: String? { isEmpty ? nil : self }
 }
 
-/// Folds Arabic and Latin spelling variants. Used for both the search index and the query.
+/// Folds Arabic and Latin spelling variants and the three kinds of digits. Used for both the search index and the query.
 enum SearchText {
     private static let letters: [Unicode.Scalar: Unicode.Scalar] = [
         "أ": "ا", "إ": "ا", "آ": "ا", "ٱ": "ا", "ى": "ي", "ة": "ه", "ؤ": "و", "ئ": "ي",
@@ -26,11 +26,20 @@ enum SearchText {
         0x06D6...0x06DC, 0x06DF...0x06E8, 0x06EA...0x06ED, 0x200E...0x200F, 0x2066...0x2069,
     ]
 
+    /// Arabic-Indic and Persian digits.
+    private static func westernDigit(_ scalar: Unicode.Scalar) -> Unicode.Scalar? {
+        switch scalar.value {
+        case 0x0660...0x0669: Unicode.Scalar(scalar.value - 0x0660 + 0x30)
+        case 0x06F0...0x06F9: Unicode.Scalar(scalar.value - 0x06F0 + 0x30)
+        default: nil
+        }
+    }
+
     static func normalize(_ text: String) -> String {
         var scalars = String.UnicodeScalarView()
         for scalar in text.precomposedStringWithCanonicalMapping.unicodeScalars {
             if dropped.contains(where: { $0.contains(scalar.value) }) { continue }
-            scalars.append(letters[scalar] ?? scalar)
+            scalars.append(letters[scalar] ?? westernDigit(scalar) ?? scalar)
         }
         return String(scalars).lowercased()
     }

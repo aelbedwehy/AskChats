@@ -69,6 +69,8 @@ final class AgentLink {
             return .waitingForUser
         }
         try await model.client.setMode(wanted.mode, for: wanted.account)
+        // Done at once, but never silently: the window says so and offers to undo it.
+        model.noteAgentChange(wanted.account, from: current, to: wanted.mode)
         await model.reload()
         return .done
     }
@@ -76,7 +78,8 @@ final class AgentLink {
     private func remove(_ request: RemovalRequest) async throws -> RemovalAnswer {
         let preview = try await model.client.previewRemoval(request)
         guard preview.messages > 0 else { return RemovalAnswer(preview: preview, decision: .nothingToDo) }
-        model.sync.ask(.remove(request, preview))
+        // Messages that arrive while the question waits are not part of what the user agrees to.
+        model.sync.ask(.remove(request.limited(to: preview), preview))
         showWindow()
         return RemovalAnswer(preview: preview, decision: .waitingForUser)
     }

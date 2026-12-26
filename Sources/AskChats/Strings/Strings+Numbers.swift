@@ -10,13 +10,23 @@ extension Strings {
         static let waitingForYou = "Waiting for your OK"
         static func upToDate(_ when: String) -> String { "Up to date · \(when)" }
         static func synced(_ when: String) -> String { "Synced \(when)" }
-        static func maybeBehind(_ when: String) -> String { "Synced \(when) · may be behind" }
+        static func maybeBehind(_ when: String) -> String { "Synced \(when), WhatsApp was still receiving" }
+        static func upToNewest(_ when: String) -> String { "Synced \(when), up to its newest message" }
+        static func notConfirmed(_ when: String) -> String { "Synced \(when), not confirmed up to date" }
 
         static func behindDetail(_ newest: Date?, calendar: Calendar = .current) -> String {
             guard let newest else { return "WhatsApp was still receiving, so newer messages may be missing." }
             let day = Formatting.shortDate(newest, calendar: calendar)
             let time = Formatting.time(newest, calendar: calendar)
             return "WhatsApp was still receiving. The newest message saved is from \(day), \(time)."
+        }
+
+        static func unknownDetail(_ newest: Date?, calendar: Calendar = .current) -> String {
+            let start = "AskChats cannot tell whether the WhatsApp app was connected."
+            guard let newest else { return "\(start) Newer messages may be missing." }
+            let day = Formatting.shortDate(newest, calendar: calendar)
+            let time = Formatting.time(newest, calendar: calendar)
+            return "\(start) The newest message saved is from \(day), \(time)."
         }
 
         static func ago(_ date: Date, now: Date, calendar: Calendar = .current) -> String {

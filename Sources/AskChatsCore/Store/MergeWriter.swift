@@ -9,6 +9,9 @@ struct MergeWriter {
     func apply(_ batch: VersionedBatch) throws -> MergeResult {
         try ensureAccount()
         for contact in batch.contacts { try upsert(contact) }
+        // A number learnt now, or earlier, moves what was archived under the private ID before anything is merged.
+        try joinPhoneChats()
+        let batch = try underPhones(batch)
         for chat in batch.chats { try upsert(chat) }
         let result = try applyMessages(batch.messages)
         for edit in batch.edits { try restore(edit) }
@@ -53,7 +56,10 @@ struct MergeWriter {
         if message.kind == .deleted { message.isDeletedAtSource = true }
         let stored = StoredMessage(message: message, seenAt: seenAt)
         let marks = databaseQuestionMarks(count: StoredMessage.columnCount)
-        try db.cachedStatement(sql: "INSERT INTO message (\(StoredMessage.columns)) VALUES (\(marks))")
+        try db.cachedStatement(sql: """
+            INSERT INTO message (id, \(StoredMessage.columns))
+            VALUES (max(coalesce((SELECT max(id) FROM message), 0), (SELECT id FROM messageMark)) + 1, \(marks))
+            """)
             .execute(arguments: stored.arguments(account: account))
         try index(db.lastInsertedRowID, body: stored.searchBody)
     }
@@ -80,7 +86,7 @@ struct MergeWriter {
         return MergeResult(updated: changed ? 1 : 0)
     }
 
-    private func index(_ rowID: Int64, body: String) throws {
+    func index(_ rowID: Int64, body: String) throws {
         try db.cachedStatement(sql: "DELETE FROM messageSearch WHERE rowid = ?").execute(arguments: [rowID])
         guard !body.isEmpty else { return }
         try db.cachedStatement(sql: "INSERT INTO messageSearch (rowid, body) VALUES (?, ?)")
@@ -88,7 +94,7 @@ struct MergeWriter {
     }
 
     /// Returns whether a history entry was written.
-    private func addEdit(_ rowID: Int64, text: String, at date: Date, unlessKnown: Bool) throws -> Bool {
+    func addEdit(_ rowID: Int64, text: String, at date: Date, unlessKnown: Bool) throws -> Bool {
         if unlessKnown {
             let known = try db.cachedStatement(sql: "SELECT 1 FROM edit WHERE messageID = ? AND text = ?")
             if try Row.fetchOne(known, arguments: [rowID, text]) != nil { return false }

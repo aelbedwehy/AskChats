@@ -21,6 +21,8 @@ public struct SyncReport: Codable, Hashable, Sendable {
     public var newestMessageAt: Date?
     /// `false` when WhatsApp was still receiving after the time limit, so newer messages may be missing.
     public var isUpToDate: Bool
+    /// `false` when the source cannot tell whether WhatsApp was connected, such as a quiet Mac app.
+    public var isConfirmed = true
     public var filesSaved = 0
     public var filesMissing = 0
     public var picturesRead = 0
@@ -42,7 +44,7 @@ extension DetectedSource {
     /// Whether a sync can start here: it is ready, or only needs WhatsApp to be opened.
     public var canSync: Bool {
         switch readiness {
-        case .ready, .needsAppOpen, .needsWhatsAppTab: account != nil
+        case .ready, .needsAppOpen, .needsWhatsAppTab, .needsConnection: account != nil
         case .needsSetting, .needsPermission, .notSupportedYet: false
         }
     }

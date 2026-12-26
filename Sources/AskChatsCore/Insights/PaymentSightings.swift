@@ -138,7 +138,10 @@ enum PaymentMerge {
         var nearby: [String: [Int]] = [:]
         let ordered = sightings.sorted { ($0.sentAt ?? .distantPast, $0.rowID) < ($1.sentAt ?? .distantPast, $1.rowID) }
         for item in ordered {
-            let reference = item.payment.reference.map { "\(item.payment.provider.rawValue) \($0.lowercased())" }
+            // The same number with another amount or currency is another payment.
+            let reference = item.payment.reference.map {
+                "\(item.payment.provider.rawValue) \($0.lowercased()) \(item.payment.currency) \(item.payment.amount)"
+            }
             let place = [item.account, item.chatID, item.direction.rawValue, item.payment.currency, "\(item.payment.amount)"]
                 .joined(separator: "\u{0}")
             let index: Int

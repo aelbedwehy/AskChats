@@ -1,6 +1,10 @@
 import Foundation
 
-public enum OpenOutcome: Sendable, Equatable { case alreadyOpen, opened }
+public enum OpenOutcome: Sendable, Equatable {
+    case alreadyOpen, opened
+    /// Nothing was opened, because a tab whose number cannot be read is showing. It may be the wanted one.
+    case unreadableTab
+}
 
 public protocol WhatsAppOpening: Sendable {
     /// Whether the app that holds this WhatsApp is running.
@@ -8,6 +12,14 @@ public protocol WhatsAppOpening: Sendable {
     /// Opens WhatsApp behind the user's other windows, unless it is open already.
     @discardableResult
     func open(_ source: DetectedSource) async throws -> OpenOutcome
+    /// Opens the source's own profile although an unreadable tab is showing elsewhere.
+    @discardableResult
+    func openAnyway(_ source: DetectedSource) async throws -> OpenOutcome
+}
+
+extension WhatsAppOpening {
+    @discardableResult
+    public func openAnyway(_ source: DetectedSource) async throws -> OpenOutcome { try await open(source) }
 }
 
 /// Opens WhatsApp in the browser and profile, or the app, where it was found.
@@ -55,10 +67,16 @@ public struct SourceOpener: WhatsAppOpening {
             if running(source.bundleID) { return .alreadyOpen }
             try await launcher.open(background)
         case .safari:
-            if await isShowing(source) { return .alreadyOpen }
+            // Safari cannot be told which profile to use, so any tab that may be this one is left alone.
+            if await showing(source) != .nothing { return .alreadyOpen }
             try await launcher.open(background + [Self.address])
         case .chromiumBrowser:
-            if await isShowing(source) { return .alreadyOpen }
+            switch await showing(source) {
+            case .wanted: return .alreadyOpen
+            case .unreadable:
+                return (try? chromiumProfile(source))?.isEmpty == false ? .unreadableTab : .alreadyOpen
+            case .nothing: break
+            }
             try await launcher.open(forwarded + (try chromiumProfile(source)) + [Self.address])
         case .firefox:
             if let profile = firefoxProfile(source) {
@@ -72,12 +90,23 @@ public struct SourceOpener: WhatsAppOpening {
         return .opened
     }
 
+    @discardableResult
+    public func openAnyway(_ source: DetectedSource) async throws -> OpenOutcome {
+        guard source.kind == .chromiumBrowser else { return try await open(source) }
+        try await launcher.open(
+            ["-g", "-n", "-b", source.bundleID, "--args"] + (try chromiumProfile(source)) + [Self.address])
+        return .opened
+    }
+
+    private enum Showing { case wanted, unreadable, nothing }
+
     /// A tab whose number cannot be read may be this one; a second tab would make WhatsApp ask the user
     /// which window to use.
-    private func isShowing(_ source: DetectedSource) async -> Bool {
+    private func showing(_ source: DetectedSource) async -> Showing {
         guard running(source.bundleID), let browser = BrowserApp.known(bundleID: source.bundleID),
-              case .tabs(let found) = await tabs.whatsAppTabs(in: browser) else { return false }
-        return found.contains { source.account == nil || $0.number == nil || $0.number == source.account }
+              case .tabs(let found) = await tabs.whatsAppTabs(in: browser) else { return .nothing }
+        if found.contains(where: { source.account == nil || $0.number == source.account }) { return .wanted }
+        return found.contains { $0.number == nil } ? .unreadable : .nothing
     }
 
     private func chromiumProfile(_ source: DetectedSource) throws -> [String] {

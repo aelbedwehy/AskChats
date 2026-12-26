@@ -49,6 +49,12 @@ extension MergeWriter {
     /// One reaction per sender per message. A removal is kept as an empty emoji so an older copy cannot bring it back.
     func upsert(_ item: Seen<Reaction>) throws {
         let reaction = item.value
+        // WhatsApp still has the reactions to what the user deleted here.
+        let removed = try db.cachedStatement(sql: """
+            SELECT 1 FROM message WHERE account = ? AND chatID = ? AND stanzaID = ? AND removalID IS NOT NULL
+            """)
+        let message: StatementArguments = [account.rawValue, reaction.message.chatID, reaction.message.stanzaID]
+        guard try Row.fetchOne(removed, arguments: message) == nil else { return }
         let key: StatementArguments = [account.rawValue, reaction.message.chatID, reaction.message.stanzaID, reaction.senderID]
         let select = try db.cachedStatement(sql: """
             SELECT senderName, emoji, sentAt, seenAt FROM reaction

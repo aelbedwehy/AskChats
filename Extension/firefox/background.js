@@ -7,7 +7,7 @@
   const ADDRESS = 'https://web.whatsapp.com/';
   const PAGES = ADDRESS + '*';
   const NO_TAB = 'no-tab';
-  const FIRST_DELAY = 2000, LONGEST_DELAY = 60000, STEADY = 30000, NUMBER_WAIT = 5000;
+  const FIRST_DELAY = 2000, LONGEST_DELAY = 15000, STEADY = 30000, NUMBER_WAIT = 5000;
   const LARGEST_REPLY = 48 * 1000 * 1000;
 
   let port = null, delay = 0, timer = null;

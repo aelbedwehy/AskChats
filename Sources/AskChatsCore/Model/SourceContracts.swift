@@ -9,6 +9,8 @@ public enum Readiness: Hashable, Sendable {
     case ready
     case needsAppOpen
     case needsWhatsAppTab
+    /// The Firefox add-on has connected before and calls in by itself; a sync only has to wait for it.
+    case needsConnection
     /// A setting the user must turn on themselves. The text says exactly where it is.
     case needsSetting(String)
     /// macOS has not allowed access yet.
@@ -77,9 +79,12 @@ public struct SyncState: Sendable, Equatable {
     /// Messages are still arriving from the phone.
     public var isSyncing: Bool
     public var newestMessageAt: Date?
+    /// `false` when the source cannot tell whether WhatsApp is connected, so quiet does not mean caught up.
+    public var isConfirmed: Bool
 
-    public init(isConnected: Bool, isSyncing: Bool, newestMessageAt: Date?) {
+    public init(isConnected: Bool, isSyncing: Bool, newestMessageAt: Date?, isConfirmed: Bool = true) {
         self.isConnected = isConnected; self.isSyncing = isSyncing; self.newestMessageAt = newestMessageAt
+        self.isConfirmed = isConfirmed
     }
 }
 
@@ -104,6 +109,9 @@ public enum SourceError: Error, Equatable, LocalizedError {
             case .ready: "Ready."
             case .needsAppOpen: "Open the app first."
             case .needsWhatsAppTab: "Open web.whatsapp.com in this browser first."
+            case .needsConnection:
+                "The AskChats extension has not connected yet. Keep Firefox open and try again. If it still does not, "
+                    + "check that the extension is on and allowed on web.whatsapp.com."
             case .needsSetting(let text), .needsPermission(let text), .notSupportedYet(let text): text
             }
         case .accountUnreadable: "Could not read which number is signed in."

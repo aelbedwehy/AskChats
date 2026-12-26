@@ -22,6 +22,10 @@ struct ReadinessInfo: Equatable {
             title = Strings.Readiness.noTabTitle
             symbol = "macwindow.badge.plus"
             instructions = Strings.Readiness.noTabHelp(appName)
+        case .needsConnection:
+            title = Strings.Readiness.connectingTitle
+            symbol = "arrow.triangle.2.circlepath"
+            instructions = Strings.Readiness.connectingHelp
         case .needsSetting(let text):
             title = Strings.Readiness.settingTitle
             symbol = "gearshape.circle"

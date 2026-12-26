@@ -8,6 +8,8 @@ struct NumberBook: Sendable {
         var label: String?
         var mode: SyncMode = .ask
         var lastSyncAt: Date?
+        /// The last sync that had everything WhatsApp had.
+        var caughtUpAt: Date?
 
         /// Safe for an error message.
         var short: String { [label, account.masked].compactMap { $0 }.joined(separator: " ") }
@@ -17,7 +19,8 @@ struct NumberBook: Sendable {
 
     static func of(_ store: ArchiveStore) throws -> NumberBook {
         NumberBook(entries: try store.accounts().map {
-            Entry(account: $0.id, label: $0.label, mode: $0.mode, lastSyncAt: $0.lastBackupAt)
+            Entry(
+                account: $0.id, label: $0.label, mode: $0.mode, lastSyncAt: $0.lastBackupAt, caughtUpAt: $0.caughtUpAt)
         })
     }
 
