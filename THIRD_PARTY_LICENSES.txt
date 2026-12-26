@@ -1,4 +1,4 @@
-OldNumber includes GRDB.swift (https://github.com/groue/GRDB.swift):
+AskChats includes GRDB.swift (https://github.com/groue/GRDB.swift):
 
 Copyright (C) 2015-2025 Gwendal Roué
 

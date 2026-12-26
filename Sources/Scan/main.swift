@@ -1,4 +1,4 @@
-import OldNumberCore
+import AskChatsCore
 
 // Lists the WhatsApp sessions on this Mac with masked numbers. Reads no chats.
 for source in await CombinedScanner(environment: .live()).scan() {

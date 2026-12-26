@@ -4,7 +4,7 @@ dist/
 .DS_Store
 *.sqlite
 *.sqlite-*
-*.oldnumber
+*.askchats
 
 # Local notes and experiments, never published
 /private/

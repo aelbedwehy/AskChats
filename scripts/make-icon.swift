@@ -1,4 +1,4 @@
-// Draws the OldNumber icon (an archive drawer receiving a chat note) into an .iconset folder.
+// Draws the AskChats icon (an archive drawer receiving a chat note) into an .iconset folder.
 import AppKit
 
 guard CommandLine.arguments.count == 2 else {

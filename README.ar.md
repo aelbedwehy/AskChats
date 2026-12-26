@@ -1,14 +1,14 @@
 <div dir="rtl">
 
-# OldNumber - الرقم القديم
+# AskChats - الرقم القديم
 
 **رقم الواتساب اتقفل؟ الشاتات مش لازم تروح معاه.**
 
-[English](README.md) · [تنزيل](https://github.com/aelbedwehy/OldNumber/releases) · ‏macOS 14 أو أحدث، Apple وIntel
+[English](README.md) · [تنزيل](https://github.com/aelbedwehy/AskChats/releases) · ‏macOS 14 أو أحدث، Apple وIntel
 
 لو شغلك على الواتساب، غالبًا عندك أكتر من رقم، وفي يوم رقم منهم بيتقفل أو يضيع أو يتغيّر. والأوردرات والأسعار والعناوين والاتفاقات اللي في الشاتات بتروح معاه.
 
-‏OldNumber برنامج للماك بيحفظ نسخة من الشاتات دي على جهازك، وكل رقم شاتاته لوحدها. لما رقم يقع، بتفتح البرنامج وتختار الرقم القديم وتقرا شاتاته أو تدوّر فيها.
+‏AskChats برنامج للماك بيحفظ نسخة من الشاتات دي على جهازك، وكل رقم شاتاته لوحدها. لما رقم يقع، بتفتح البرنامج وتختار الرقم القديم وتقرا شاتاته أو تدوّر فيها.
 
 ![البرنامج بشاتات وهمية](docs/screenshots/main-light.png)
 
@@ -35,7 +35,7 @@
 
 ## التثبيت
 
-1. نزّل ملف `dmg` من [صفحة التنزيل](https://github.com/aelbedwehy/OldNumber/releases)، وافتحه، واسحب OldNumber على Applications.
+1. نزّل ملف `dmg` من [صفحة التنزيل](https://github.com/aelbedwehy/AskChats/releases)، وافتحه، واسحب AskChats على Applications.
 2. افتح البرنامج. الماك هيقول إنه مش قادر يتأكد منه، لأنه مش متسجل عند Apple. دوس **Done**.
 3. افتح **System Settings > Privacy & Security**، وانزل تحت، ودوس **Open Anyway**. مرة واحدة بس.
 
@@ -43,15 +43,15 @@
 
 1. افتح [web.whatsapp.com](https://web.whatsapp.com) في Chrome وسجّل دخول بالرقم.
 2. من قايمة Chrome فوق شغّل **View > Developer > Allow JavaScript from Apple Events**.
-3. في OldNumber اختار الرقم من **On this Mac** ودوس **Back Up**.
+3. في AskChats اختار الرقم من **On this Mac** ودوس **Back Up**.
 4. اتأكد من الرقم ووافق.
 
 إعداد Chrome ده بيسمح لأي برنامج إنت سامحله يتحكم في Chrome إنه يشغّل كود في التابات المفتوحة. تقدر تقفله بين كل نسخة والتانية.
 
 ## بياناتك
 
-الأرشيف ملف واحد في `~/Library/Application Support/OldNumber/`، ومش متشفّر، فشغّل FileVault. انسخ الأرقام بتاعتك أو اللي معاك إذن بيها بس، والتزم بقوانين الخصوصية الخاصة برسايل عملائك.
+الأرشيف ملف واحد في `~/Library/Application Support/AskChats/`، ومش متشفّر، فشغّل FileVault. انسخ الأرقام بتاعتك أو اللي معاك إذن بيها بس، والتزم بقوانين الخصوصية الخاصة برسايل عملائك.
 
-‏OldNumber مشروع مستقل، ومالوش علاقة بواتساب أو Meta.
+‏AskChats مشروع مستقل، ومالوش علاقة بواتساب أو Meta.
 
 </div>

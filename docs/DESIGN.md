@@ -1,4 +1,4 @@
-# OldNumber design
+# AskChats design
 
 A native Mac app that finds every WhatsApp signed in on this Mac, backs up the ones the user approves, and lets them read the chats later, even after a number is lost.
 
@@ -18,16 +18,16 @@ Small businesses that run several WhatsApp numbers. A number gets blocked, lost 
 
 | Folder | Job |
 |---|---|
-| `Sources/OldNumberCore/Model` | Shared types and protocols. Changing these affects every part. |
-| `Sources/OldNumberCore/Store` | `ArchiveStore`: SQLite through GRDB, merge rules, paging, search. |
-| `Sources/OldNumberCore/Transfer` | Export and import. |
-| `Sources/OldNumberCore/Discovery` | Finds WhatsApp in browsers and the Mac app, and reads the number. |
-| `Sources/OldNumberCore/Pull` | `BackupEngine` and one `SourceReader` per source. |
-| `Sources/OldNumber` | SwiftUI app, menu bar item, weekly reminder. |
+| `Sources/AskChatsCore/Model` | Shared types and protocols. Changing these affects every part. |
+| `Sources/AskChatsCore/Store` | `ArchiveStore`: SQLite through GRDB, merge rules, paging, search. |
+| `Sources/AskChatsCore/Transfer` | Export and import. |
+| `Sources/AskChatsCore/Discovery` | Finds WhatsApp in browsers and the Mac app, and reads the number. |
+| `Sources/AskChatsCore/Pull` | `BackupEngine` and one `SourceReader` per source. |
+| `Sources/AskChats` | SwiftUI app, menu bar item, weekly reminder. |
 
 ## Storage
 
-One SQLite file, `~/Library/Application Support/OldNumber/archive.sqlite` (WAL, folder mode 0700), plus `media/`. One archive holds every number. Message identity is account + chat + stanza ID, so running a backup twice adds nothing. Search uses FTS5 with Arabic normalisation (alef, yaa, taa marbuta, tashkeel, tatweel) applied to both the index and the query.
+One SQLite file, `~/Library/Application Support/AskChats/archive.sqlite` (WAL, folder mode 0700), plus `media/`. One archive holds every number. Message identity is account + chat + stanza ID, so running a backup twice adds nothing. Search uses FTS5 with Arabic normalisation (alef, yaa, taa marbuta, tashkeel, tatweel) applied to both the index and the query.
 
 ## Merge rules
 

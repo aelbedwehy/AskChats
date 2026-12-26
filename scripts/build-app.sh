@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds dist/OldNumber.app for Apple silicon and Intel, ad hoc signed.
+# Builds dist/AskChats.app for Apple silicon and Intel, ad hoc signed.
 # For a quicker build for this Mac only: ARCHS="$(uname -m)" scripts/build-app.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -8,17 +8,17 @@ VERSION="$(cat VERSION)"
 ARCHS="${ARCHS:-arm64 x86_64}"
 SLICES=()
 for arch in $ARCHS; do
-  swift build -c release --product OldNumber --triple "$arch-apple-macosx14.0"
+  swift build -c release --product AskChats --triple "$arch-apple-macosx14.0"
   BIN="$(swift build -c release --triple "$arch-apple-macosx14.0" --show-bin-path)"
-  SLICES+=("$BIN/OldNumber")
+  SLICES+=("$BIN/AskChats")
 done
-APP="dist/OldNumber.app"
-ICONSET=".build/OldNumber.iconset"
+APP="dist/AskChats.app"
+ICONSET=".build/AskChats.iconset"
 
 rm -rf "$APP" "$ICONSET"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-lipo -create "${SLICES[@]}" -output "$APP/Contents/MacOS/OldNumber"
-strip -x "$APP/Contents/MacOS/OldNumber"
+lipo -create "${SLICES[@]}" -output "$APP/Contents/MacOS/AskChats"
+strip -x "$APP/Contents/MacOS/AskChats"
 cp LICENSE THIRD_PARTY_LICENSES.txt "$APP/Contents/Resources/"
 # Resource bundles of dependencies, when there are any.
 for bundle in "$BIN"/*.bundle; do
@@ -26,7 +26,7 @@ for bundle in "$BIN"/*.bundle; do
 done
 
 swift scripts/make-icon.swift "$ICONSET"
-iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/OldNumber.icns"
+iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/AskChats.icns"
 
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -34,10 +34,10 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 <plist version="1.0">
 <dict>
   <key>CFBundleDevelopmentRegion</key><string>en</string>
-  <key>CFBundleExecutable</key><string>OldNumber</string>
-  <key>CFBundleIconFile</key><string>OldNumber</string>
-  <key>CFBundleIdentifier</key><string>com.elbedwehy.oldnumber</string>
-  <key>CFBundleName</key><string>OldNumber</string>
+  <key>CFBundleExecutable</key><string>AskChats</string>
+  <key>CFBundleIconFile</key><string>AskChats</string>
+  <key>CFBundleIdentifier</key><string>com.elbedwehy.askchats</string>
+  <key>CFBundleName</key><string>AskChats</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>$VERSION</string>
   <key>CFBundleVersion</key><string>$VERSION</string>
@@ -46,13 +46,13 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>NSHighResolutionCapable</key><true/>
   <key>UTExportedTypeDeclarations</key>
   <array><dict>
-    <key>UTTypeIdentifier</key><string>com.elbedwehy.oldnumber.archive</string>
-    <key>UTTypeDescription</key><string>OldNumber Archive</string>
+    <key>UTTypeIdentifier</key><string>com.elbedwehy.askchats.archive</string>
+    <key>UTTypeDescription</key><string>AskChats Archive</string>
     <key>UTTypeConformsTo</key><array><string>com.apple.package</string></array>
-    <key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>oldnumber</string></array></dict>
+    <key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>askchats</string></array></dict>
   </dict></array>
   <key>NSAppleEventsUsageDescription</key>
-  <string>OldNumber asks your browser for the WhatsApp number that is signed in, and reads your chats only after you approve a backup. It never sends or changes anything.</string>
+  <string>AskChats asks your browser for the WhatsApp number that is signed in, and reads your chats only after you approve a backup. It never sends or changes anything.</string>
 </dict>
 </plist>
 PLIST
