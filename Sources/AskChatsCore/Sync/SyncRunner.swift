@@ -16,13 +16,15 @@ public struct SyncSettings: Sendable, Equatable {
 public struct SyncRunner: Sendable {
     let store: ArchiveStore
     let media: MediaFolder
-    let settings: SyncSettings
+    /// Asked at the start of each sync, so a change in Settings counts for the next one.
+    let settings: @Sendable () -> SyncSettings
     let freshener: Freshener
     let recognizer: any TextRecognizing
     let makeReader: @Sendable (DetectedSource) throws -> any SourceReader
 
     public init(
-        store: ArchiveStore, media: MediaFolder, settings: SyncSettings = SyncSettings(), freshener: Freshener,
+        store: ArchiveStore, media: MediaFolder, settings: @escaping @Sendable () -> SyncSettings = { SyncSettings() },
+        freshener: Freshener,
         recognizer: any TextRecognizing = VisionTextRecognizer(),
         makeReader: @escaping @Sendable (DetectedSource) throws -> any SourceReader
     ) {
@@ -38,6 +40,7 @@ public struct SyncRunner: Sendable {
         guard approval.isValid(at: .now) else { throw BackupError.approvalExpired }
         guard try store.mode(for: approval.account) != .never else { throw BackupError.numberIsOff(approval.account) }
 
+        let settings = settings()
         let reader = try makeReader(source)
         let fresh = try await freshener.bringUpToDate(source, reader: reader, limits: settings.freshness) { step in
             if let step = SyncStep(step) { await onStep(step) }
@@ -48,14 +51,15 @@ public struct SyncRunner: Sendable {
         var report = SyncReport(
             account: approval.account, source: source.title, finishedAt: .now, messages: merged,
             newestMessageAt: fresh.newestMessageAt, isUpToDate: fresh.isUpToDate)
-        await finish(&report, reader: reader, onStep: onStep)
+        await finish(&report, settings: settings, reader: reader, onStep: onStep)
         report.finishedAt = .now
         return report
     }
 
     /// The messages are stored by now, so a failure here is noted and does not undo the sync.
     private func finish(
-        _ report: inout SyncReport, reader: any SourceReader, onStep: @escaping @Sendable (SyncStep) async -> Void
+        _ report: inout SyncReport, settings: SyncSettings, reader: any SourceReader,
+        onStep: @escaping @Sendable (SyncStep) async -> Void
     ) async {
         do {
             _ = try PhoneExportReconciler.run(store, account: report.account, media: media)
