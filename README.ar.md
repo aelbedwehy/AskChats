@@ -37,10 +37,11 @@
 
 | واتساب مفتوح فين | محتاج إيه | اتجرّب على شاتات حقيقية |
 |---|---|---|
-| Firefox 140 أو أحدث | إضافة AskChats (ضغطة واحدة) | لسه |
 | Chrome | ضغطة في AskChats وموافقة واحدة من الماك | لسه |
 | واتساب الماك | Full Disk Access، وتكون في 3 جروبات على الأقل | لسه |
-| Brave وEdge وArc وVivaldi وOpera وSafari | زي Chrome | لسه |
+| Brave وEdge وArc وVivaldi وOpera | زي Chrome | لسه |
+| Safari | إعداد "Allow JavaScript from Apple Events" بتاعه، وبتشغّله بنفسك | لسه |
+| Firefox | **مش في النسخة دي.** محتاج إضافة لسه Mozilla ماوقّعتهاش | لأ |
 
 المتصفح بيبقى عليه الرسايل الحديثة بس. للقديم، اعمل **Export chat** من الموبايل ودخّل الملف في البرنامج.
 
@@ -57,7 +58,7 @@
 ## اربط أرقامك
 
 1. افتح [web.whatsapp.com](https://web.whatsapp.com) في المتصفح واربط الرقم من موبايلك. لو عندك أكتر من رقم، اعمل profile لكل رقم.
-2. افتح AskChats. هيعرض الأرقام اللي لقاها. لو ظهرلك **Set Up Firefox** أو **Set Up Chrome** دوس عليه.
+2. افتح AskChats. هيعرض الأرقام اللي لقاها. لو ظهرلك **Set Up Chrome** دوس عليه.
 3. شغّل الأرقام اللي عايزها تتحدّث لوحدها، ودوس **Start**.
 4. من **Settings > Agents** وصّل الـ agent بتاعك.
 

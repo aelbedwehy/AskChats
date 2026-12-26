@@ -35,10 +35,11 @@ Version 0.2 is new. **Syncing has been tested with invented data only**, so comp
 
 | Where WhatsApp is open | What it needs | Tried with real chats |
 |---|---|---|
-| Firefox 140 or later | The AskChats add-on (one click) | Not yet |
 | Chrome | One click in AskChats and one macOS question | Not yet |
 | WhatsApp for Mac | Full Disk Access, and being in at least 3 groups | Not yet |
-| Brave, Edge, Arc, Vivaldi, Opera, Safari | Like Chrome | Not yet |
+| Brave, Edge, Arc, Vivaldi, Opera | Like Chrome | Not yet |
+| Safari | Its own "Allow JavaScript from Apple Events" setting, which you turn on yourself | Not yet |
+| Firefox | **Not in this version.** It needs an add-on that Mozilla has not signed yet | No |
 
 Web browsers hold only recent messages. For older ones, use **Export chat** on the phone and import the file.
 
@@ -55,7 +56,7 @@ Nobody can promise that it will not. WhatsApp [bans numbers linked to unofficial
 ## Connect your numbers
 
 1. In your browser, open [web.whatsapp.com](https://web.whatsapp.com) and link the number from your phone. For more numbers, use one browser profile for each.
-2. Open AskChats. It shows the numbers it found. Press **Set Up Firefox** or **Set Up Chrome** if it asks.
+2. Open AskChats. It shows the numbers it found. Press **Set Up Chrome** if it asks.
 3. Turn on the numbers to keep up to date, and press **Start**.
 4. In **Settings > Agents**, connect your agent.
 

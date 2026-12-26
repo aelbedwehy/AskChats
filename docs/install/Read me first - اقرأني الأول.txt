@@ -8,8 +8,8 @@ AskChats - اسأل شاتاتك
 4. اكتب باسورد الماك. الخطوات دي مرة واحدة بس، وبعدها البرنامج بيحدّث نفسه.
 
 اربط أرقامك
-1. افتح web.whatsapp.com في Firefox أو Chrome، واربط الرقم من موبايلك. لكل رقم اعمل profile لوحده.
-2. افتح AskChats. لو ظهرلك Set Up Firefox أو Set Up Chrome دوس عليه.
+1. افتح web.whatsapp.com في Chrome، واربط الرقم من موبايلك. لكل رقم اعمل profile لوحده. (Firefox مش مدعوم في النسخة دي.)
+2. افتح AskChats. لو ظهرلك Set Up Chrome دوس عليه.
 3. شغّل الأرقام اللي عايزها تتحدّث لوحدها، ودوس Start.
 4. من Settings > Agents وصّل الـ agent بتاعك.
 
@@ -26,8 +26,8 @@ Install
 4. Enter your Mac password. You only do this once. After that, the app updates itself.
 
 Connect your numbers
-1. Open web.whatsapp.com in Firefox or Chrome and link the number from your phone. Use a separate profile for each number.
-2. Open AskChats. If it shows Set Up Firefox or Set Up Chrome, press it.
+1. Open web.whatsapp.com in Chrome and link the number from your phone. Use a separate profile for each number. (Firefox is not supported in this version.)
+2. Open AskChats. If it shows Set Up Chrome, press it.
 3. Turn on the numbers to keep up to date, then press Start.
 4. In Settings > Agents, connect your agent.
 
