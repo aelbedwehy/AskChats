@@ -18,6 +18,14 @@ extension ArchiveStore {
         }
     }
 
+    public func setCaughtUp(_ account: AccountID, at date: Date) throws {
+        try database.write { db in
+            try db.execute(
+                sql: "UPDATE account SET caughtUpAt = ? WHERE id = ?",
+                arguments: [date.timeIntervalSinceReferenceDate, account.rawValue])
+        }
+    }
+
     public func previewRemoval(_ request: RemovalRequest) throws -> RemovalPreview {
         try database.read { try RemovalQueries.preview($0, request) }
     }

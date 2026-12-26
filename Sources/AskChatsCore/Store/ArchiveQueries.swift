@@ -5,7 +5,7 @@ import GRDB
 enum ArchiveQueries {
     static func accounts(_ db: Database) throws -> [AccountSummary] {
         let rows = try Row.fetchAll(db, sql: """
-            SELECT id, label, lastBackupAt, mode,
+            SELECT id, label, lastBackupAt, caughtUpAt, mode,
                 (SELECT COUNT(DISTINCT chatID) FROM message WHERE account = account.id AND removalID IS NULL) AS chatCount,
                 (SELECT COUNT(*) FROM message WHERE account = account.id AND removalID IS NULL) AS messageCount
             FROM account ORDER BY id
@@ -14,7 +14,8 @@ enum ArchiveQueries {
             guard let id = AccountID(rawValue: row["id"]) else { return nil }
             return AccountSummary(
                 id: id, label: row["label"], chatCount: row["chatCount"], messageCount: row["messageCount"],
-                lastBackupAt: Date(stored: row["lastBackupAt"]), mode: SyncMode(rawValue: row["mode"]) ?? .ask)
+                lastBackupAt: Date(stored: row["lastBackupAt"]), mode: SyncMode(rawValue: row["mode"]) ?? .ask,
+                caughtUpAt: Date(stored: row["caughtUpAt"]))
         }
     }
 

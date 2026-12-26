@@ -8,12 +8,13 @@ enum RemovalQueries {
     static func preview(_ db: Database, _ request: RemovalRequest) throws -> RemovalPreview {
         let (condition, arguments) = scope(request)
         let row = try Row.fetchOne(db, sql: """
-            SELECT COUNT(*) AS messages, COUNT(DISTINCT chatID) AS chats, MIN(sentAt) AS oldest, MAX(sentAt) AS newest
+            SELECT COUNT(*) AS messages, COUNT(DISTINCT chatID) AS chats, MIN(sentAt) AS oldest, MAX(sentAt) AS newest,
+                MAX(id) AS through
             FROM message WHERE \(condition)
             """, arguments: arguments)
         return RemovalPreview(
             chats: row?["chats"] ?? 0, messages: row?["messages"] ?? 0,
-            oldest: Date(stored: row?["oldest"]), newest: Date(stored: row?["newest"]))
+            oldest: Date(stored: row?["oldest"]), newest: Date(stored: row?["newest"]), through: row?["through"])
     }
 
     static func remove(_ db: Database, _ request: RemovalRequest, at date: Date) throws -> Removal? {
@@ -90,6 +91,10 @@ enum RemovalQueries {
         if let before = request.before {
             condition += " AND sentAt < ?"
             arguments += [before.timeIntervalSinceReferenceDate]
+        }
+        if let through = request.through {
+            condition += " AND id <= ?"
+            arguments += [through]
         }
         return (condition, arguments)
     }

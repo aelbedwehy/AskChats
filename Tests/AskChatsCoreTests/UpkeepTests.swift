@@ -51,8 +51,17 @@ private actor CountingReader: SourceReader {
     @Test func previewCountsWithoutChangingAnything() throws {
         let store = try filled()
         let preview = try store.previewRemoval(RemovalRequest(account: accountA, before: day(5)))
-        #expect(preview == RemovalPreview(chats: 2, messages: 2, oldest: day(0), newest: day(0)))
+        #expect(preview == RemovalPreview(chats: 2, messages: 2, oldest: day(0), newest: day(0), through: preview.through))
         #expect(try store.accounts().first?.messageCount == 3)
+    }
+
+    @Test func whatArrivesAfterThePreviewIsNotRemoved() throws {
+        let store = try filled()
+        let request = RemovalRequest(account: accountA, chatID: chatOne)
+        let agreed = request.limited(to: try store.previewRemoval(request))
+        _ = try store.merge(batch(message("late", text: "وصلت دلوقتي", at: day(1))), into: accountA, at: day(11))
+        #expect(try store.remove(agreed)?.messages == 2)
+        #expect(try allMessages(store).map(\.message.key.stanzaID) == ["late"])
     }
 
     @Test func removedMessagesDisappearEverywhereAndComeBack() throws {

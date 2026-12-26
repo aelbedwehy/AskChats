@@ -21,12 +21,16 @@ public struct AccountSummary: Identifiable, Hashable, Sendable {
     public var messageCount: Int
     public var lastBackupAt: Date?
     public var mode: SyncMode
+    /// The last sync that had everything WhatsApp had. Older than `lastBackupAt` when WhatsApp was still receiving.
+    public var caughtUpAt: Date?
 
     public init(
-        id: AccountID, label: String?, chatCount: Int, messageCount: Int, lastBackupAt: Date?, mode: SyncMode = .ask
+        id: AccountID, label: String?, chatCount: Int, messageCount: Int, lastBackupAt: Date?, mode: SyncMode = .ask,
+        caughtUpAt: Date? = nil
     ) {
         self.id = id; self.label = label; self.chatCount = chatCount
         self.messageCount = messageCount; self.lastBackupAt = lastBackupAt; self.mode = mode
+        self.caughtUpAt = caughtUpAt
     }
 }
 

@@ -52,9 +52,11 @@ enum Schema {
         CREATE VIRTUAL TABLE messageSearch USING fts5(body, tokenize = 'unicode61 remove_diacritics 2', prefix = '2 3');
         """
 
+    /// `caughtUpAt` is the last sync that WhatsApp was up to date for; `lastBackupAt` counts every finished one.
     /// `mode` is the user's decision about a number. `removalID` marks a message the user deleted here.
     private static let upkeepTables = """
         ALTER TABLE account ADD COLUMN mode TEXT NOT NULL DEFAULT 'ask';
+        ALTER TABLE account ADD COLUMN caughtUpAt DOUBLE;
         CREATE TABLE removal (
             id INTEGER PRIMARY KEY AUTOINCREMENT, account TEXT NOT NULL, chatID TEXT, before DOUBLE,
             removedAt DOUBLE NOT NULL, messages INTEGER NOT NULL, erasedAt DOUBLE
