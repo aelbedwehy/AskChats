@@ -5,6 +5,11 @@ struct LaunchOptions: Equatable, Sendable {
     enum Screen: String, CaseIterable, Sendable {
         case main, confirm, progress, result, failure, search, noresults, settings, source
         case empty, nowhatsapp, hit
+        case firstrun, browsers, chromesetup, firefoxsetup, syncing, agents, deletions
+        case `import`
+        case keepautomatic, filesettings, browsersettings, deletechats
+        case questionRemove = "question-remove"
+        case questionAutomatic = "question-automatic"
     }
 
     enum Appearance: String, Sendable { case light, dark }
@@ -26,6 +31,8 @@ struct LaunchOptions: Equatable, Sendable {
         switch screen {
         case .empty: .emptyArchive
         case .nowhatsapp: .noWhatsApp
+        case .firstrun: .firstRun
+        case .syncing: .syncing
         default: .standard
         }
     }

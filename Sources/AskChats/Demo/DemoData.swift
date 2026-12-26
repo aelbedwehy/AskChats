@@ -9,15 +9,20 @@ struct DemoChatSeed {
 struct DemoAccountSeed {
     var id: AccountID
     var label: String
-    var backedUpDaysAgo: Int
+    var syncedMinutesAgo: Int
+    var mode: SyncMode = .ask
     var chats: [DemoChatSeed]
 }
 
 enum DemoNumbers {
     static let shop = make("201000000001")
     static let warehouse = make("201000000002")
-    /// Signed in on this Mac but never backed up.
+    /// Signed in on this Mac but never synced.
     static let newLine = make("201000000003")
+    /// In Firefox, which is not set up yet.
+    static let sales = make("201000000004")
+    /// Switched off by its owner.
+    static let oldOffers = make("201000000005")
 
     private static func make(_ digits: String) -> AccountID {
         guard let id = AccountID(rawValue: digits) else { preconditionFailure("Invalid demo number \(digits)") }
@@ -31,8 +36,13 @@ enum DemoData {
 
     static var accounts: [DemoAccountSeed] {
         [
-            DemoAccountSeed(id: DemoNumbers.shop, label: "Nile Print Shop", backedUpDaysAgo: 3, chats: shopChats),
-            DemoAccountSeed(id: DemoNumbers.warehouse, label: "Warehouse line", backedUpDaysAgo: 16, chats: warehouseChats),
+            DemoAccountSeed(
+                id: DemoNumbers.shop, label: "Nile Print Shop", syncedMinutesAgo: 5, mode: .automatic, chats: shopChats),
+            DemoAccountSeed(
+                id: DemoNumbers.warehouse, label: "Warehouse line", syncedMinutesAgo: 16 * 1_440, chats: warehouseChats),
+            DemoAccountSeed(
+                id: DemoNumbers.oldOffers, label: "Old offers line", syncedMinutesAgo: 40 * 1_440, mode: .never,
+                chats: [chat("201000000071@c.us", .person, "Mona (supplier)", [.from("Mona", 58_000, "العرض خلص يا فندم")])]),
         ]
     }
 

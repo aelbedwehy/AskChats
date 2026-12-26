@@ -4,7 +4,26 @@ import Observation
 
 enum SidebarItem: Hashable, Sendable {
     case account(AccountID)
-    case source(String)
+    case place(String)
+}
+
+/// The one sheet the main window shows. What the user opened comes before what an agent asks.
+enum WindowSheet: Identifiable, Equatable {
+    case sync(BackupRequest)
+    case delete(DeletionModel)
+    case phoneImport
+    case question(AppQuestion)
+
+    var id: String {
+        switch self {
+        case .sync(let request): "sync \(request.id)"
+        case .delete(let model): "delete \(model.id)"
+        case .phoneImport: "import"
+        case .question(let question): "question \(question.hashValue)"
+        }
+    }
+
+    static func == (a: WindowSheet, b: WindowSheet) -> Bool { a.id == b.id }
 }
 
 /// State shared by the window, the menu bar item and the reminder.
@@ -15,10 +34,29 @@ final class AppModel {
     let search = SearchModel()
     let sync: SyncCenter
     let backup: BackupModel
+    let places: PlacesModel
+    let phoneImport: ImportModel
+    let agents: AgentsModel
+    /// Jobs that an update must not cut off.
+    let work: WorkTracker
+
+    var deletion: DeletionModel?
+    var renaming: AccountID?
+    var confirmingAutomatic: AccountID?
+    /// Something to tell that is not an error.
+    var notice: String?
+    var settingsTab = SettingsTab.general
+    var removals: [Removal] = []
+    var removedChatNames: [String: String] = [:]
+    var firstRunDone: Bool
 
     private(set) var accounts: [AccountSummary] = []
     private(set) var sources: [DetectedSource] = []
     private(set) var hasScanned = false
+    /// The archive has been read once.
+    private(set) var hasLoaded = false
+    private var scanning: Task<Void, Never>?
+    private var scanAgain = false
     private(set) var isScanning = false
     private(set) var sidebarSelection: SidebarItem?
     private(set) var chats: [ChatSummary] = []
@@ -26,8 +64,14 @@ final class AppModel {
     private(set) var conversation: ConversationModel?
     var errorMessage: String?
 
-    init(environment: AppEnvironment) {
+    init(environment: AppEnvironment, work: WorkTracker? = nil) {
+        let work = work ?? WorkTracker()
+        self.work = work
         self.environment = environment
+        places = PlacesModel(machine: environment.machine, work: work)
+        phoneImport = ImportModel(importer: environment.importer, work: work)
+        agents = AgentsModel(agents: environment.agents)
+        firstRunDone = environment.preferences.flag(.firstRunDone)
         client = ArchiveClient(archive: environment.archive)
         sync = SyncCenter(runner: environment.runner, client: client)
         backup = BackupModel(sync: sync)
@@ -38,21 +82,32 @@ final class AppModel {
             await reload()
             return (accounts, sources)
         }
+        places.onChange = { [weak self] in
+            await self?.rescan()
+            await self?.reload()
+        }
+        phoneImport.onFinish = { [weak self] in await self?.reload() }
+    }
+
+    var sheet: WindowSheet? {
+        if let request = backup.request { return .sync(request) }
+        if let deletion { return .delete(deletion) }
+        if phoneImport.isPresented { return .phoneImport }
+        return sync.questions.first.map(WindowSheet.question)
     }
 
     var currentAccount: AccountID? {
         switch sidebarSelection {
         case .account(let id): id
-        case .source(let id): source(id)?.account.flatMap { summary($0)?.id }
+        case .place(let id): places.place(id)?.account
         case nil: nil
         }
     }
 
-    var selectedSource: DetectedSource? {
-        if case .source(let id) = sidebarSelection { source(id) } else { nil }
+    var selectedPlace: Place? {
+        if case .place(let id) = sidebarSelection { places.place(id) } else { nil }
     }
 
-    func source(_ id: String) -> DetectedSource? { sources.first { $0.id == id } }
     func summary(_ account: AccountID) -> AccountSummary? { accounts.first { $0.id == account } }
 
     /// Archived numbers first, then numbers only seen on this Mac.
@@ -82,19 +137,33 @@ final class AppModel {
         } catch {
             errorMessage = error.localizedDescription
         }
+        hasLoaded = true
         if sidebarSelection == nil, let first = accounts.first {
             sidebarSelection = .account(first.id)
         }
         await loadChats()
     }
 
+    /// Looks at this Mac again. A caller that arrives during a scan gets a scan made after it asked.
     func rescan() async {
-        guard !isScanning else { return }
-        isScanning = true
-        sources = await environment.scanner.scan()
-        isScanning = false
-        hasScanned = true
-        await loadChats()
+        if let scanning {
+            scanAgain = true
+            return await scanning.value
+        }
+        let task = Task {
+            isScanning = true
+            repeat {
+                scanAgain = false
+                sources = await environment.scanner.scan()
+                await places.refresh(sources: sources)
+            } while scanAgain
+            isScanning = false
+            hasScanned = true
+            scanning = nil
+            await loadChats()
+        }
+        scanning = task
+        await task.value
     }
 
     func select(_ item: SidebarItem?) async {
@@ -104,6 +173,10 @@ final class AppModel {
         if let conversation, conversation.account != currentAccount {
             self.conversation = nil
         }
+    }
+
+    func closeConversation(of account: AccountID) {
+        if conversation?.account == account { conversation = nil }
     }
 
     func openChat(_ chatID: String) async {
@@ -157,7 +230,7 @@ final class AppModel {
         guard source.canSync, let request = request(for: source) else {
             // Show what is missing instead of a confirmation that could not work.
             backup.close()
-            Task { await select(.source(source.id)) }
+            Task { await select(.place(source.id)) }
             return
         }
         backup.ask(request)
@@ -170,7 +243,7 @@ final class AppModel {
         let ready = sources.filter { source in
             source.canSync && source.account.flatMap { summary($0)?.mode } ?? .ask == .ask
         }
-        let oldest = ready.min { lastBackup(of: $0) < lastBackup(of: $1) }
+        let oldest = ready.min { lastSync(of: $0) < lastSync(of: $1) }
         if let source = oldest ?? sources.first {
             ask(source)
         } else {
@@ -178,7 +251,7 @@ final class AppModel {
         }
     }
 
-    private func lastBackup(of source: DetectedSource) -> Date {
+    private func lastSync(of source: DetectedSource) -> Date {
         source.account.flatMap { summary($0)?.lastBackupAt } ?? .distantPast
     }
 

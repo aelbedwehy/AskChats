@@ -91,7 +91,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSAppleEventsUsageDescription</key>
-  <string>AskChats asks your browser for the WhatsApp number that is signed in, and reads your chats only after you approve a backup. It never sends or changes anything.</string>
+  <string>AskChats asks your browser for the WhatsApp number that is signed in, and reads your chats only for numbers you agreed to sync. It never sends or changes anything.</string>
   <key>SUFeedURL</key><string>$FEED_URL</string>
   $KEY_ENTRY
   <key>SUEnableAutomaticChecks</key><true/>

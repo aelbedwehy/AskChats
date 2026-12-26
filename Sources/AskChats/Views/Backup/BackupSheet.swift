@@ -1,7 +1,7 @@
 import AskChatsCore
 import SwiftUI
 
-/// Confirmation, progress and result of one backup.
+/// Confirmation, progress and result of one sync the user asked for.
 struct BackupSheet: View {
     let model: AppModel
     let request: BackupRequest
@@ -35,7 +35,7 @@ struct BackupSheet: View {
                 .textSelection(.enabled)
                 .accessibilityLabel("\(Strings.Backup.which) \(request.account.rawValue)")
             Text(Strings.Backup.foundIn(place)).font(.callout).foregroundStyle(.secondary)
-            Text(Formatting.lastBackup(request.lastBackupAt, now: .now))
+            Text(Formatting.lastSync(request.lastBackupAt, now: .now))
                 .font(.callout).foregroundStyle(.secondary)
         }
     }
@@ -88,10 +88,20 @@ struct BackupSheet: View {
                 .font(.title3.weight(.semibold))
                 .foregroundStyle(Theme.Colors.accent)
             Text(Formatting.summary(of: report.messages)).multilineTextAlignment(.center)
+            ForEach(remarks(report), id: \.self) { remark in
+                Text(remark)
+                    .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             Button(Strings.App.done) { backup.close() }
                 .keyboardShortcut(.defaultAction)
                 .controlSize(.large)
         }
+    }
+
+    /// How recent the data is, when WhatsApp had not caught up, and what went wrong afterwards.
+    private func remarks(_ report: SyncReport) -> [String] {
+        (report.isUpToDate ? [] : [Strings.Status.behindDetail(report.newestMessageAt)]) + report.notes
     }
 
     private func failed(_ advice: FailureAdvice) -> some View {

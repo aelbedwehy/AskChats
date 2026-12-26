@@ -108,7 +108,7 @@ public enum SourceError: Error, Equatable, LocalizedError {
             }
         case .accountUnreadable: "Could not read which number is signed in."
         case .accountChanged(let expected, let found):
-            "You approved \(expected.masked), but \(found.masked) is signed in now. Nothing was backed up."
+            "You approved \(expected.masked), but \(found.masked) is signed in now. Nothing was read."
         case .scriptFailed(let detail): "The browser did not answer: \(detail)"
         case .fileUnavailable: "WhatsApp no longer has this file."
         case .unexpectedData(let detail): "WhatsApp's data was not in the expected form: \(detail)"

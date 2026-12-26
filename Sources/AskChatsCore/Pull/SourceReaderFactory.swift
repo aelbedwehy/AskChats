@@ -22,7 +22,7 @@ public enum SourceReaderFactory {
             return WebTabReader(firefox: firefox, expected: source.account)
         case .otherApp:
             if case .notSupportedYet = source.readiness { throw SourceError.notReady(source.readiness) }
-            throw SourceError.notReady(.notSupportedYet("AskChats cannot back up \(source.appName) yet."))
+            throw SourceError.notReady(.notSupportedYet("AskChats cannot sync \(source.appName) yet."))
         }
     }
 }

@@ -30,8 +30,9 @@ final class DemoArchive: ArchiveReading {
         let stored = isEmpty ? [] : DemoData.accounts.map { seed in
             StoredAccount(
                 id: seed.id, label: seed.label,
-                lastBackupAt: now.addingTimeInterval(TimeInterval(-86_400 * seed.backedUpDaysAgo)),
-                chats: seed.chats.map { StoredChat(chat: $0.chat, messages: factory.messages(for: $0)) }
+                lastBackupAt: now.addingTimeInterval(TimeInterval(-60 * seed.syncedMinutesAgo)),
+                chats: seed.chats.map { StoredChat(chat: $0.chat, messages: factory.messages(for: $0)) },
+                mode: seed.mode
             )
         }
         accountsLock = OSAllocatedUnfairLock(initialState: stored)

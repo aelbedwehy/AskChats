@@ -17,13 +17,15 @@ struct AskChatsApp: App {
                 .moveToApplicationsHint(delegate.launch.updater)
         }
         .defaultSize(Theme.Size.mainWindow)
-        .commands { AppCommands(model: delegate.launch.model, updater: delegate.launch.updater) }
+        .commands {
+            AppCommands(model: delegate.launch.model, updater: delegate.launch.updater, router: delegate.launch.router)
+        }
 
         Settings {
             RootView(launch: delegate.launch) { model in
                 SettingsView(
                     model: model, reminder: delegate.launch.reminder, loginItem: delegate.launch.loginItem,
-                    updater: delegate.launch.updater)
+                    updater: delegate.launch.updater, router: delegate.launch.router)
             }
         }
 
@@ -34,7 +36,7 @@ struct AskChatsApp: App {
                 Button(Strings.Menu.quit) { NSApp.terminate(nil) }
             }
         } label: {
-            MenuBarLabel(router: delegate.launch.router)
+            MenuBarLabel(router: delegate.launch.router, model: delegate.launch.model)
         }
         .menuBarExtraStyle(.menu)
     }
@@ -60,11 +62,26 @@ struct RootView<Content: View>: View {
 struct AppCommands: Commands {
     let model: AppModel?
     let updater: Updater
+    let router: WindowRouter
 
     var body: some Commands {
         CommandGroup(after: .appInfo) {
             Button(Strings.Update.check) { updater.checkNow() }
                 .disabled(!updater.canCheck)
+        }
+        CommandGroup(after: .newItem) {
+            Button(Strings.Number.syncNow) {
+                guard let model, let account = model.currentAccount else { return }
+                router.openMain()
+                Task { await model.syncNow(account) }
+            }
+            .keyboardShortcut("s", modifiers: [.command, .shift])
+            .disabled(model?.canSyncNow != true)
+            Button(Strings.Import.menu) {
+                router.openMain()
+                model?.importFromPhone()
+            }
+                .disabled(model == nil)
         }
         CommandGroup(after: .textEditing) {
             Button(Strings.Search.prompt) { model?.search.isPresented = true }

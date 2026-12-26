@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 
 struct ArchiveSection: View {
     let model: AppModel
+    let router: WindowRouter
     @State private var status: String?
     @State private var isWorking = false
 
@@ -26,6 +27,16 @@ struct ArchiveSection: View {
                 Button(Strings.Settings.importAction) { chooseImport() }
             }
             .disabled(isWorking)
+            LabeledContent {
+                Button(Strings.Import.settings) {
+                    // The chats are checked and imported in the main window.
+                    router.openMain()
+                    model.importFromPhone()
+                }
+            } label: {
+                Text(Strings.Import.title)
+                Text(Strings.Import.settingsHelp)
+            }
             if let status {
                 Text(status).font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
             }

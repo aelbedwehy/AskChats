@@ -17,8 +17,11 @@ let package = Package(
         .target(name: "AskChatsCore", dependencies: [.product(name: "GRDB", package: "GRDB.swift")]),
         .executableTarget(name: "AskChats", dependencies: ["AskChatsCore", .product(name: "Sparkle", package: "Sparkle")]),
         // Named so that it cannot collide with `AskChats` on a disk that ignores case. Shipped as `askchats`.
-        .executableTarget(name: "AskChatsTool", dependencies: ["AskChatsCore"]),
+        .executableTarget(name: "AskChatsTool", dependencies: ["AskChatsCore", "AskChatsToolKit"]),
+        // The command's logic, apart from the executable so that tests can drive it.
+        .target(name: "AskChatsToolKit", dependencies: ["AskChatsCore"]),
         .testTarget(name: "AskChatsCoreTests", dependencies: ["AskChatsCore"]),
+        .testTarget(name: "AskChatsToolTests", dependencies: ["AskChatsToolKit", "AskChatsCore"]),
         .testTarget(
             name: "AskChatsTests", dependencies: ["AskChats", "AskChatsCore"],
             // The Command Line Tools ship _Testing_Foundation without its module, so the overlay is off.

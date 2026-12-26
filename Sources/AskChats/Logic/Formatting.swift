@@ -48,14 +48,14 @@ enum Formatting {
         }
     }
 
-    static func lastBackup(_ date: Date?, now: Date, calendar: Calendar = .current, locale: Locale = Strings.locale) -> String {
+    static func lastSync(_ date: Date?, now: Date, calendar: Calendar = .current, locale: Locale = Strings.locale) -> String {
         guard let date else { return Strings.Backup.never }
         let days = daysAgo(date, now: now, calendar: calendar)
         switch days {
-        case ...0: return Strings.Backup.backedUp(Strings.Time.todayInSentence)
-        case 1: return Strings.Backup.backedUp(Strings.Time.yesterdayInSentence)
-        case 2...30: return Strings.Backup.backedUp(Strings.Time.daysAgo(days))
-        default: return Strings.Backup.backedUp(shortDate(date, calendar: calendar, locale: locale))
+        case ...0: return Strings.Backup.synced(Strings.Time.todayInSentence)
+        case 1: return Strings.Backup.synced(Strings.Time.yesterdayInSentence)
+        case 2...30: return Strings.Backup.synced(Strings.Time.daysAgo(days))
+        default: return Strings.Backup.synced(shortDate(date, calendar: calendar, locale: locale))
         }
     }
 

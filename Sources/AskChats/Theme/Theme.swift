@@ -55,10 +55,16 @@ enum Theme {
         static let bubbleWidthFraction: CGFloat = 0.76
         static let sheetWidth: CGFloat = 440
         static let settingsWidth: CGFloat = 520
+        static let settingsScrollHeight: CGFloat = 560
         static let mainWindow = CGSize(width: 1180, height: 760)
         static let mainWindowMinimum = CGSize(width: 900, height: 560)
         static let emojiFont: CGFloat = 36
         static let phoneFont: CGFloat = 34
+        static let statusProgress: CGFloat = 160
+        static let firstRunWidth: CGFloat = 580
+        static let firstRunSymbol: CGFloat = 36
+        static let importWidth: CGFloat = 560
+        static let importListHeight: CGFloat = 420
     }
 }
 

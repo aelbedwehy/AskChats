@@ -11,27 +11,27 @@ struct ReadinessInfo: Equatable {
         isReady = readiness == .ready
         switch readiness {
         case .ready:
-            title = Strings.Source.readyTitle
+            title = Strings.Setup.ready
             symbol = "checkmark.circle.fill"
-            instructions = Strings.Source.readyHelp
+            instructions = Strings.Readiness.readyHelp
         case .needsAppOpen:
-            title = Strings.Source.appClosedTitle(appName)
+            title = Strings.Readiness.appClosedTitle(appName)
             symbol = "power.circle"
-            instructions = Strings.Source.appClosedHelp(appName)
+            instructions = Strings.Readiness.appClosedHelp(appName)
         case .needsWhatsAppTab:
-            title = Strings.Source.noTabTitle
+            title = Strings.Readiness.noTabTitle
             symbol = "macwindow.badge.plus"
-            instructions = Strings.Source.noTabHelp(appName)
+            instructions = Strings.Readiness.noTabHelp(appName)
         case .needsSetting(let text):
-            title = Strings.Source.settingTitle
+            title = Strings.Readiness.settingTitle
             symbol = "gearshape.circle"
             instructions = text
         case .needsPermission(let text):
-            title = Strings.Source.permissionTitle
+            title = Strings.Readiness.permissionTitle
             symbol = "lock.circle"
             instructions = text
         case .notSupportedYet(let text):
-            title = Strings.Source.unsupportedTitle
+            title = Strings.Readiness.unsupportedTitle
             symbol = "minus.circle"
             instructions = text
         }

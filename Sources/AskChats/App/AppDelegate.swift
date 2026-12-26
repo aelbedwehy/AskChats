@@ -30,6 +30,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Another copy of the app is already answering and syncing, so this one only shows the archive.
         guard link.start(at: url) else { return }
         agentLink = link
+        // Only the copy that answers points Firefox at its own helper.
+        model.environment.machine.refreshFirefoxHelper()
         let sync = AutoSync(model: model)
         sync.start()
         autoSync = sync

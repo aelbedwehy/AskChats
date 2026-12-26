@@ -21,7 +21,7 @@ final class Launch {
             var environment = try options.isDemo ? .demo(options.demoScenario) : AppEnvironment.live()
             environment.exportArchive = work.tracking(environment.exportArchive)
             environment.importArchive = work.tracking(environment.importArchive)
-            model = AppModel(environment: environment)
+            model = AppModel(environment: environment, work: work)
             failure = nil
         } catch {
             model = nil

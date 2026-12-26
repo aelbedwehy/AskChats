@@ -29,7 +29,7 @@ public struct EmbeddedWhatsAppScanner: SourceScanner {
         return DetectedSource(
             id: "app/\(name)/\(profile)", kind: .otherApp, appName: name, bundleID: "", profileID: profile,
             account: WhatsAppLocalStorage.account(inLevelDB: partition.appendingPathComponent("Local Storage/leveldb")),
-            readiness: .notSupportedYet("AskChats cannot back up WhatsApp inside \(name) yet. "
+            readiness: .notSupportedYet("AskChats cannot sync WhatsApp inside \(name) yet. "
                 + "Link this number to a supported browser to back it up."),
             dataLocation: partition)
     }

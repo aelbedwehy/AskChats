@@ -15,6 +15,12 @@ struct ChatListColumn: View {
                 chatList
             }
         }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            // Not on a browser's or app's screen, which has its own single next button.
+            if !model.search.isActive, model.selectedPlace == nil, let account = model.currentAccount {
+                NumberHeader(model: model, account: account)
+            }
+        }
         .navigationTitle(title)
         .navigationSubtitle(subtitle)
     }
@@ -35,6 +41,13 @@ struct ChatListColumn: View {
         return List(selection: selection) {
             ForEach(model.chats) { summary in
                 ChatRow(summary: summary).tag(summary.id)
+                    .contextMenu {
+                        if let account = model.currentAccount {
+                            Button(Strings.Number.deleteChat, role: .destructive) {
+                                model.startDeleting(account, chatID: summary.id)
+                            }
+                        }
+                    }
             }
         }
         .listStyle(.inset)
@@ -51,18 +64,26 @@ struct ChatListColumn: View {
     }
 
     @ViewBuilder private var placeholder: some View {
-        if model.accounts.isEmpty && model.hasScanned && model.sources.isEmpty {
-            ContentUnavailableView(
-                Strings.Empty.noWhatsAppTitle, systemImage: "questionmark.app.dashed",
-                description: Text(Strings.Empty.noWhatsAppHelp))
-        } else if model.accounts.isEmpty {
-            ContentUnavailableView(
-                Strings.Empty.archiveTitle, systemImage: "archivebox",
-                description: Text(Strings.Empty.archiveHelp))
-        } else {
-            ContentUnavailableView(
-                Strings.Empty.numberNotArchivedTitle, systemImage: "tray",
-                description: Text(Strings.Empty.numberNotArchivedHelp))
+        Group {
+            if let account = model.currentAccount {
+                ContentUnavailableView(
+                    Strings.Empty.numberNotArchivedTitle, systemImage: "tray",
+                    description: Text(
+                        model.placeNeedingSetup(account) == nil
+                            ? Strings.Empty.numberNotArchivedHelp : Strings.Empty.numberNeedsSetupHelp))
+            } else if model.selectedPlace != nil {
+                ContentUnavailableView(
+                    Strings.Empty.placeTitle, systemImage: "tray", description: Text(Strings.Empty.placeHelp))
+            } else if model.accounts.isEmpty && model.hasScanned && model.sources.isEmpty {
+                ContentUnavailableView(
+                    Strings.Empty.noWhatsAppTitle, systemImage: "questionmark.app.dashed",
+                    description: Text(Strings.Empty.noWhatsAppHelp))
+            } else {
+                ContentUnavailableView(
+                    Strings.Empty.archiveTitle, systemImage: "archivebox",
+                    description: Text(Strings.Empty.archiveHelp))
+            }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }

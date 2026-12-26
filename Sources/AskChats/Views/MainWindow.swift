@@ -5,12 +5,41 @@ struct MainWindow: View {
     let model: AppModel
 
     var body: some View {
+        Group {
+            if model.showsFirstRun {
+                FirstRunView(model: model)
+            } else {
+                VStack(spacing: 0) {
+                    split
+                    SyncStatusBar(model: model)
+                }
+            }
+        }
+        // Sheets are closed by their own buttons only, so that no system dismissal answers a question.
+        .sheet(item: Binding(get: { model.sheet }, set: { _ in })) { sheet in
+            content(of: sheet).interactiveDismissDisabled()
+        }
+        .numberDialogs(model)
+        .alert(Strings.App.errorTitle, isPresented: isShown(\.errorMessage)) {
+            Button(Strings.App.ok) { model.errorMessage = nil }
+        } message: {
+            Text(model.errorMessage ?? "")
+        }
+        .alert(Strings.App.name, isPresented: isShown(\.notice)) {
+            Button(Strings.App.ok) { model.notice = nil }
+        } message: {
+            Text(model.notice ?? "")
+        }
+        .frame(minWidth: Theme.Size.mainWindowMinimum.width, minHeight: Theme.Size.mainWindowMinimum.height)
+    }
+
+    private var split: some View {
         NavigationSplitView {
             SidebarView(model: model)
-                .navigationSplitViewColumnWidth(min: 200, ideal: 250, max: 320)
+                .navigationSplitViewColumnWidth(min: 220, ideal: 250, max: 320)
         } content: {
             ChatListColumn(model: model)
-                .navigationSplitViewColumnWidth(min: 260, ideal: 310, max: 420)
+                .navigationSplitViewColumnWidth(min: 290, ideal: 320, max: 420)
         } detail: {
             detail.navigationSplitViewColumnWidth(min: 380, ideal: 640)
         }
@@ -18,20 +47,11 @@ struct MainWindow: View {
             text: Bindable(model.search).query, isPresented: Bindable(model.search).isPresented,
             prompt: Strings.Search.prompt)
         .toolbar { toolbar }
-        .sheet(item: Bindable(model.backup).request) { request in
-            BackupSheet(model: model, request: request)
-        }
-        .alert(Strings.App.errorTitle, isPresented: hasError) {
-            Button(Strings.App.ok) { model.errorMessage = nil }
-        } message: {
-            Text(model.errorMessage ?? "")
-        }
-        .frame(minWidth: Theme.Size.mainWindowMinimum.width, minHeight: Theme.Size.mainWindowMinimum.height)
     }
 
     @ViewBuilder private var detail: some View {
-        if let source = model.selectedSource {
-            SourceDetailView(model: model, source: source)
+        if let place = model.selectedPlace {
+            PlaceDetailView(model: model, place: place)
         } else if let conversation = model.conversation {
             ConversationView(model: conversation).id(ObjectIdentifier(conversation))
         } else {
@@ -41,8 +61,17 @@ struct MainWindow: View {
         }
     }
 
-    private var hasError: Binding<Bool> {
-        Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })
+    @ViewBuilder private func content(of sheet: WindowSheet) -> some View {
+        switch sheet {
+        case .sync(let request): BackupSheet(model: model, request: request)
+        case .delete(let deletion): DeleteSheet(model: model, deletion: deletion)
+        case .phoneImport: ImportSheet(model: model)
+        case .question(let question): QuestionSheet(model: model, question: question).id(question)
+        }
+    }
+
+    private func isShown(_ message: ReferenceWritableKeyPath<AppModel, String?>) -> Binding<Bool> {
+        Binding(get: { model[keyPath: message] != nil }, set: { if !$0 { model[keyPath: message] = nil } })
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
@@ -54,18 +83,6 @@ struct MainWindow: View {
             }
             .help(Strings.App.refreshHelp)
             .disabled(model.isScanning)
-
-            Button {
-                if let account = model.currentAccount {
-                    Task { await model.askToBackUp(account) }
-                } else if let source = model.selectedSource {
-                    model.ask(source)
-                }
-            } label: {
-                Label(Strings.App.backUp, systemImage: "square.and.arrow.down")
-            }
-            .help(Strings.App.backUpHelp)
-            .disabled(model.currentAccount == nil && model.selectedSource?.account == nil)
         }
     }
 }

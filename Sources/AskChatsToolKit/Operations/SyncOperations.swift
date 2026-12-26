@@ -1,0 +1,230 @@
+import AskChatsCore
+import Foundation
+
+/// Asking the app how the numbers stand and to bring them up to date.
+struct SyncOperations: Sendable {
+    let context: ToolContext
+    private var link: AppLink { AppLink(context: context) }
+
+    /// The longest one tool call waits, under the time agents allow a tool.
+    static let longestAgentWait = 50
+
+    // MARK: Status
+
+    func status() async throws -> Reply {
+        var app: AppStatus?
+        var problem: String?
+        do {
+            app = try await link.request(.status, NoParameters(), as: AppStatus.self)
+        } catch let error as ToolError where error.code == .unreachable {
+            problem = error.message
+        }
+        let book = try NumberBook.archived(context)
+        let numbers = app?.numbers ?? book.entries.map {
+            NumberStatus(account: $0.account, label: $0.label, mode: $0.mode, chats: 0, messages: 0, lastSyncAt: $0.lastSyncAt, sources: [])
+        }
+        // Only the archive can count when the app is not there to say.
+        var counted: [AccountSummary] = []
+        if app == nil, context.hasArchive { counted = try context.openStore().accounts() }
+        var data: Fields = [
+            "app": .string(app == nil ? "not_reachable" : "running"),
+            "archive_exists": .bool(context.hasArchive),
+            "numbers": .array(numbers.map { number in
+                let archived = counted.first { $0.id == number.account }
+                return .record([
+                    "number": .string(number.account.rawValue), "label": .text(number.label), "mode": .string(number.mode.rawValue),
+                    "chats": .int(archived?.chatCount ?? number.chats), "messages": .int(archived?.messageCount ?? number.messages),
+                    "last_sync_at": number.lastSyncAt.map { .string(context.stamp($0)) } ?? .string("never"),
+                    "sources": app == nil ? nil : .array(number.sources.map(source)),
+                ])
+            }),
+        ]
+        data["app_problem"] = .text(problem)
+        if let app {
+            data["app_version"] = .string(app.version)
+            data["open_questions"] = .int(app.openQuestions)
+            data["unreadable_sources"] = .array(app.unknownSources.map(source))
+        }
+        var summary = numbers.isEmpty
+            ? "No WhatsApp number yet. Open AskChats and connect one."
+            : "\(numbers.count) number\(numbers.count == 1 ? "" : "s")."
+        if let open = app?.openQuestions, open > 0 { summary += " \(open) question(s) wait for the owner's click in AskChats." }
+        if let problem { summary += " \(problem)" }
+        return Reply(data: data, summary: summary, lines: Self.statusLines(data))
+    }
+
+    private func source(_ source: SourceStatus) -> JSONValue {
+        .record(["name": .string(source.name), "ready": .bool(source.isReady), "needs": .text(source.needs)])
+    }
+
+    private static func statusLines(_ data: Fields) -> [String] {
+        (data["numbers"]?.list ?? []).flatMap { number in
+            let head = Terminal.join([
+                Terminal.field(number, "number"), Terminal.field(number, "label"),
+                "mode \(Terminal.field(number, "mode") ?? "ask")", "\(Terminal.field(number, "messages") ?? "0") messages",
+                "last sync \(Terminal.time(number, "last_sync_at") ?? "never")",
+            ])
+            let sources = (number["sources"]?.list ?? []).map { source in
+                let state = source["ready"]?.flag == true ? "ready" : Terminal.field(source, "needs") ?? "not ready"
+                return "    \(Terminal.field(source, "name") ?? "source"): \(state)"
+            }
+            return [head] + sources
+        }
+    }
+
+    // MARK: Sync
+
+    func sync(_ arguments: Arguments, waitByDefault: Int, longest: Int) async throws -> Reply {
+        let typed = try arguments.strings("numbers")
+        let wait = try arguments.count("wait_seconds", default: waitByDefault, in: 0...longest)
+        // Starting the app counts against the time the caller waits.
+        let clock = ContinuousClock()
+        let deadline = clock.now + .seconds(wait)
+        let accounts = typed.isEmpty ? nil : try await resolve(typed)
+        var answer = try await link.request(.sync, SyncCommand(accounts: accounts), as: SyncAnswer.self)
+        let asked = Set(answer.numbers.map(\.account))
+        while answer.numbers.contains(where: { Self.isBusy($0.state) }), clock.now < deadline {
+            try await Task.sleep(for: context.pollEvery)
+            var next = try await link.request(.syncStatus, NoParameters(), as: SyncAnswer.self, launching: false)
+            next.numbers = next.numbers.filter { asked.contains($0.account) }
+            // A number the app no longer lists was refused in the app.
+            answer = next
+        }
+        if asked.isEmpty {
+            return Reply(data: ["numbers": .array([]), "running": .bool(false)],
+                         summary: "No number to sync. Open AskChats and connect a WhatsApp number.")
+        }
+        return try report(answer)
+    }
+
+    func syncStatus(_ arguments: Arguments) async throws -> Reply {
+        let typed = try arguments.strings("numbers")
+        let wanted = typed.isEmpty ? nil : try await resolve(typed, launching: false)
+        var answer: SyncAnswer
+        do {
+            answer = try await link.request(.syncStatus, NoParameters(), as: SyncAnswer.self, launching: false)
+        } catch LinkError.notRunning {
+            let book = try NumberBook.archived(context)
+            let fresh = Freshness.of(book, nil, context)
+            return Reply(
+                data: ["running": .bool(false), "numbers": .array([]), "data_as_of": fresh.data],
+                summary: "AskChats is not running, so no sync is in progress. \(fresh.sentence)")
+        }
+        if let wanted { answer.numbers = answer.numbers.filter { wanted.contains($0.account) } }
+        if answer.numbers.isEmpty {
+            let fresh = Freshness.of(try NumberBook.archived(context), nil, context)
+            return Reply(
+                data: ["running": .bool(answer.isRunning), "numbers": .array([]), "data_as_of": fresh.data],
+                summary: "No sync has been asked for since AskChats opened. \(fresh.sentence)")
+        }
+        return try report(answer)
+    }
+
+    /// Labels and last digits, looked up in the archive first and then among what the app found.
+    private func resolve(_ typed: [String], launching: Bool = true) async throws -> [AccountID] {
+        var book = try NumberBook.archived(context)
+        var asked = false
+        var found: [AccountID] = []
+        for query in typed {
+            var account = try book.find(query)
+            if account == nil, !asked, launching {
+                asked = true
+                let status = try await link.request(.status, NoParameters(), as: AppStatus.self)
+                for number in status.numbers where !book.entries.contains(where: { $0.account == number.account }) {
+                    book.entries.append(.init(account: number.account, label: number.label, mode: number.mode))
+                }
+                account = try book.find(query)
+            }
+            found.append(try account ?? NumberBook.whole(query) ?? book.resolve(query))
+        }
+        return found
+    }
+
+    private static func isBusy(_ state: SyncProgress) -> Bool {
+        switch state {
+        case .waiting, .running: true
+        default: false
+        }
+    }
+
+    private func report(_ answer: SyncAnswer) throws -> Reply {
+        // Also for a number that was not synced now: its answers come from that earlier time.
+        let book = try NumberBook.archived(context)
+        let numbers = answer.numbers.map { number in
+            let last = book.entries.first { $0.account == number.account }?.lastSyncAt
+            return describe(number).merging(.object(["last_sync_at": .string(last.map(context.stamp) ?? "never")]))
+        }
+        let busy = answer.numbers.filter { Self.isBusy($0.state) }.count
+        let needsYes = answer.numbers.contains { $0.state == .needsYes }
+        let failed = answer.numbers.contains { if case .failed = $0.state { true } else { false } }
+        var parts: [String] = []
+        if busy > 0 { parts.append("Still syncing \(busy) number(s). Call sync_status again in a while; the archive is not final yet.") }
+        if needsYes { parts.append("The owner must say yes in the AskChats app before that number is read. Nothing was read from it.") }
+        if failed { parts.append("At least one sync failed; the reason and the next step are given.") }
+        if parts.isEmpty { parts.append("Sync finished.") }
+        return Reply(
+            data: ["running": .bool(busy > 0), "numbers": .array(numbers)], summary: parts.joined(separator: " "),
+            lines: numbers.map { number in
+                Terminal.join([
+                    Terminal.field(number, "number"), Terminal.field(number, "label"), Terminal.field(number, "explanation", limit: 600),
+                ])
+            },
+            outcome: failed ? .syncFailed : needsYes ? .waitingForUser : .ok)
+    }
+
+    private func describe(_ number: NumberSync) -> JSONValue {
+        var fields: Fields = ["number": .string(number.account.rawValue)]
+        fields["label"] = .text(number.label)
+        let state: String
+        let explanation: String
+        switch number.state {
+        case .waiting:
+            (state, explanation) = ("waiting", "Waiting for its turn.")
+        case .running(let step):
+            (state, explanation) = ("running", Self.words(step))
+        case .needsYes:
+            (state, explanation) = ("needs_yes_in_app", "Waiting for the owner's yes in the AskChats app. Nothing read yet.")
+        case .off:
+            (state, explanation) = ("off", "This number is set to never sync.")
+        case .failed(let reason):
+            (state, explanation) = ("failed", "Failed. \(reason)")
+        case .done(let report):
+            state = "done"
+            var words = "Done: \(report.messages.added) new, \(report.messages.updated) updated"
+            if report.messages.keptAfterDeletion > 0 {
+                words += ", \(report.messages.keptAfterDeletion) deleted in WhatsApp but kept here"
+            }
+            words += report.isUpToDate
+                ? ". Up to date."
+                : ". WhatsApp was still receiving from the phone, so newer messages may be missing."
+            if report.filesMissing > 0 { words += " \(report.filesMissing) file(s) could not be saved." }
+            explanation = words
+            fields["source"] = .string(report.source)
+            fields["finished_at"] = .string(context.stamp(report.finishedAt))
+            fields["newest_message_at"] = report.newestMessageAt.map { .string(context.stamp($0)) }
+            fields["up_to_date"] = .bool(report.isUpToDate)
+            fields["new_messages"] = .int(report.messages.added)
+            fields["updated_messages"] = .int(report.messages.updated)
+            fields["kept_after_deletion"] = .int(report.messages.keptAfterDeletion)
+            fields["files_saved"] = .int(report.filesSaved)
+            fields["files_missing"] = .int(report.filesMissing)
+            fields["pictures_read"] = .int(report.picturesRead)
+            if !report.notes.isEmpty { fields["notes"] = .array(report.notes.map { .string($0) }) }
+        }
+        fields["state"] = .string(state)
+        fields["explanation"] = .string(explanation)
+        return .object(fields)
+    }
+
+    private static func words(_ step: SyncStep?) -> String {
+        switch step {
+        case nil: "Starting."
+        case .openingWhatsApp: "Opening WhatsApp to get the latest messages."
+        case .waitingForWhatsApp: "Waiting for WhatsApp to connect."
+        case .receivingMessages: "WhatsApp is receiving messages from the phone."
+        case .readingMessages(let done, let total): "Reading messages: \(done) of \(total)."
+        case .savingFiles(let done, let total): "Saving files: \(done) of \(total)."
+        case .readingPictures(let done): "Reading the words in pictures: \(done) so far."
+        }
+    }
+}

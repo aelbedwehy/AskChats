@@ -65,12 +65,12 @@ struct FormattingTests {
         #expect(title("2026-11-02T10:00:00+02:00") == "November 2, 2026")
     }
 
-    @Test func lastBackupWords() {
+    @Test func lastSyncWords() {
         let now = date("2026-12-26T12:00:00+02:00")
-        func words(_ date: Date?) -> String { Formatting.lastBackup(date, now: now, calendar: calendar) }
-        #expect(words(nil) == "Never backed up")
-        #expect(words(date("2026-12-26T02:00:00+02:00")) == "Backed up today")
-        #expect(words(date("2026-12-23T12:00:00+02:00")) == "Backed up 3 days ago")
+        func words(_ date: Date?) -> String { Formatting.lastSync(date, now: now, calendar: calendar) }
+        #expect(words(nil) == "Never synced")
+        #expect(words(date("2026-12-26T02:00:00+02:00")) == "Synced today")
+        #expect(words(date("2026-12-23T12:00:00+02:00")) == "Synced 3 days ago")
     }
 
     @Test func backupSummary() {

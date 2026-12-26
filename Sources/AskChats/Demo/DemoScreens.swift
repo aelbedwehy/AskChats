@@ -11,16 +11,29 @@ enum DemoScreens {
             await model.openChat(chatID)
         }
         switch options.screen {
-        case .main, .empty, .nowhatsapp: break
+        case .main, .empty, .nowhatsapp, .firstrun: break
         case .settings: router.openSettings()
+        case .agents: openSettings(.agents, model, router)
+        case .deletions: await showDeletions(model, router)
+        case .deletechats: model.startDeleting(DemoNumbers.shop, chatID: DemoData.longChatID)
+        case .filesettings: openSettings(.sync, model, router)
+        case .browsersettings: openSettings(.browsers, model, router)
+        case .keepautomatic: await model.choose(.automatic, for: DemoNumbers.warehouse)
         case .confirm: preview(.confirm, in: model)
         case .progress: preview(.running(.readingMessages(done: 4_800, total: 12_480)), in: model)
         case .result: preview(.finished(DemoBackupRunner.report(for: DemoNumbers.shop, source: "Google Chrome")), in: model)
         case .failure: preview(.failed(sampleFailure), in: model)
         case .search: search("أوردر", in: model)
         case .noresults: search("zebra crossing", in: model)
-        case .source: await model.select(.source("com.google.Chrome/Profile 1"))
+        case .source: await model.select(.place(DemoMac.chromeShop))
+        case .browsers: await model.select(.place(DemoMac.chromePersonal))
+        case .chromesetup: await model.select(.place(DemoMac.chromeWarehouse))
+        case .firefoxsetup: await model.select(.place(DemoMac.firefoxSales))
         case .hit: await showHit(model)
+        case .syncing: await model.sync.sync([DemoNumbers.shop], trigger: .user)
+        case .questionAutomatic: model.sync.ask(.automatic(DemoNumbers.warehouse))
+        case .questionRemove: await askToRemove(model)
+        case .import: model.importFromPhone()
         }
     }
 
@@ -32,6 +45,35 @@ enum DemoScreens {
         guard let source = model.preferredSource(for: DemoNumbers.shop),
               let request = model.request(for: source) else { return }
         model.backup.preview(request, stage: stage)
+    }
+
+    private static func openSettings(_ tab: SettingsTab, _ model: AppModel, _ router: WindowRouter) {
+        model.settingsTab = tab
+        router.openSettings()
+        NSApp.activate()
+    }
+
+    private static func oldMessages(_ account: AccountID, chatID: String? = nil) -> RemovalRequest {
+        RemovalRequest(account: account, chatID: chatID, before: Date.now.addingTimeInterval(-20 * 86_400))
+    }
+
+    private static func askToRemove(_ model: AppModel) async {
+        let request = oldMessages(DemoNumbers.shop)
+        guard let preview = try? await model.client.previewRemoval(request) else { return }
+        model.sync.ask(.remove(request, preview))
+    }
+
+    private static func showDeletions(_ model: AppModel, _ router: WindowRouter) async {
+        // Through the same door as an agent's request, so names are kept as they are in the app.
+        for request in [
+            oldMessages(DemoNumbers.shop, chatID: DemoData.longChatID),
+            RemovalRequest(account: DemoNumbers.warehouse, chatID: "201000000041@c.us"),
+        ] {
+            guard let preview = try? await model.client.previewRemoval(request) else { continue }
+            await model.answer(.remove(request, preview), yes: true)
+        }
+        await model.reloadRemovals()
+        openSettings(.archive, model, router)
     }
 
     private static func search(_ query: String, in model: AppModel) {

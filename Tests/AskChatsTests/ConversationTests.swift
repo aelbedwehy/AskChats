@@ -19,7 +19,7 @@ struct ConversationTests {
     @Test func demoHasOneLongChat() throws {
         let chats = try archive.chats(account: DemoNumbers.shop, nameFilter: "")
         #expect(chats.first { $0.id == DemoData.longChatID }?.messageCount == messageTotal)
-        #expect(try archive.accounts().map(\.chatCount).reduce(0, +) == 12)
+        #expect(try archive.accounts().map(\.chatCount).reduce(0, +) == 13)
     }
 
     @Test func olderPagesReachTheStartWithoutRepeats() async throws {
