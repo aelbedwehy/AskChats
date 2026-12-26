@@ -31,7 +31,7 @@ struct BrowserTabs {
 
     /// The number signed in to the tab, or `nil` when it cannot be read.
     func number(inTab tab: String) async throws -> AccountID? {
-        AccountID(rawValue: try await evaluate(WebPayload.numberProbe, inTab: tab))
+        AccountID(rawValue: try await evaluate(PageScript.numberProbe, inTab: tab))
     }
 
     private func run(_ source: String, _ handler: String, _ arguments: [String]) async throws -> String {

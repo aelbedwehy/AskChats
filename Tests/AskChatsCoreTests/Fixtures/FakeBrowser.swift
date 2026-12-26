@@ -1,3 +1,4 @@
+import Foundation
 import JavaScriptCore
 @testable import AskChatsCore
 
@@ -13,15 +14,18 @@ actor FakeBrowser: AppleScriptRunner {
     func addTab(_ id: String, number: String, messages: sending [[String: Any]] = [], contacts: sending [[String: Any]] = [],
                 chats: sending [[String: Any]] = [], groups: sending [[String: Any]] = [],
                 reactions: sending [[String: Any]] = []) throws {
-        func entries(_ rows: [[String: Any]]) -> [[Any]] { rows.map { [$0["id"] ?? "", $0] } }
-        let data: [String: Any] = [
-            "number": number, "reactions": reactions,
-            "stores": ["message": entries(messages), "contact": entries(contacts),
-                       "chat": entries(chats), "group-metadata": entries(groups)],
-        ]
-        let json = String(decoding: try JSONSerialization.data(withJSONObject: data), as: UTF8.self)
+        try addTab(id, script: FakeWhatsAppPage.script(
+            number: number, messages: messages, contacts: contacts, chats: chats, groups: groups, reactions: reactions))
+    }
+
+    /// Adds a tab showing the page `script` sets up.
+    func addTab(_ id: String, script: String) throws {
         guard let context = JSContext() else { throw AppleScriptError(number: 0, message: "no JavaScript") }
-        context.evaluateScript(FakeWhatsAppPage.script.replacingOccurrences(of: "__DATA__", with: json))
+        let base64: @convention(block) (String) -> String = { binary in
+            Data(binary.unicodeScalars.map { UInt8(truncatingIfNeeded: $0.value) }).base64EncodedString()
+        }
+        context.setObject(base64, forKeyedSubscript: "btoa" as NSString)
+        context.evaluateScript(script)
         pages.append((id, context))
     }
 

@@ -1,7 +1,8 @@
 import Foundation
 
 /// Forgiving access to one object of the page's JSON: WhatsApp is not strict about value types.
-struct JSONObject {
+/// Sendable because it only ever holds what JSON parsing produced, and nothing changes it.
+public struct JSONObject: @unchecked Sendable {
     let raw: [String: Any]
 
     init(_ raw: [String: Any]) { self.raw = raw }

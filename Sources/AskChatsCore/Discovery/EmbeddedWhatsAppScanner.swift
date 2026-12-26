@@ -1,12 +1,16 @@
 import Foundation
 
-/// Finds WhatsApp Web in places AskChats cannot back up yet: Electron wrappers and Firefox.
+/// Finds WhatsApp Web in Firefox, and in Electron wrappers, which AskChats cannot back up yet.
 public struct EmbeddedWhatsAppScanner: SourceScanner {
     let environment: ScanEnvironment
+    let firefox: FirefoxBridge
 
-    public init(environment: ScanEnvironment) { self.environment = environment }
+    public init(environment: ScanEnvironment, firefox: FirefoxBridge = .shared) {
+        self.environment = environment
+        self.firefox = firefox
+    }
 
-    public func scan() async -> [DetectedSource] { electron() + firefox() }
+    public func scan() async -> [DetectedSource] { await electron() + firefoxSources() }
 
     private func electron() -> [DetectedSource] {
         let support = environment.applicationSupport
@@ -30,12 +34,52 @@ public struct EmbeddedWhatsAppScanner: SourceScanner {
             dataLocation: partition)
     }
 
-    private func firefox() -> [DetectedSource] {
+    /// Profiles come from the disk; what is open right now comes from the extension, matched by number.
+    private func firefoxSources() async -> [DetectedSource] {
+        let isRunning = FirefoxApp.isRunning(environment.isRunning)
+        let isConnected = await firefox.isConnected
+        var open: [AccountID] = []
+        if isConnected {
+            for number in await firefox.tabs().compactMap(\.number) where !open.contains(number) { open.append(number) }
+        }
+        func readiness(_ account: AccountID?) -> Readiness {
+            // A connected extension proves Firefox is running, whatever edition it is.
+            if !isConnected { return isRunning ? .needsSetting(FirefoxSetup.extensionSteps) : .needsAppOpen }
+            return account.map(open.contains) == true ? .ready : .needsWhatsAppTab
+        }
+
+        let stored = storedOrigins()
+        let unlisted = open.filter { number in !stored.contains { $0.account == number } }
+        // An unreadable profile is most likely one of the numbers that only the extension can name.
+        let profiles = stored.filter { $0.account != nil || unlisted.isEmpty }.map { found in
+            source(
+                id: found.folder + found.container, profile: found.folder, account: found.account,
+                readiness: readiness(found.account), dataLocation: found.origin)
+        }
+        return profiles + unlisted.map { number in
+            source(id: number.rawValue, profile: nil, account: number, readiness: .ready, dataLocation: nil)
+        }
+    }
+
+    private struct Origin {
+        var folder: String
+        var container: String
+        var origin: URL
+        var account: AccountID?
+    }
+
+    private func storedOrigins() -> [Origin] {
         let profiles = environment.applicationSupport.appendingPathComponent("Firefox/Profiles")
         return Folders.children(of: profiles).flatMap { profile in
             Folders.children(of: profile.appendingPathComponent("storage/default"))
                 .filter { isWhatsAppOrigin($0.lastPathComponent) }
-                .map { origin in source(profile: profile, origin: origin) }
+                .map { origin in
+                    Origin(
+                        folder: profile.lastPathComponent,
+                        container: origin.lastPathComponent.split(separator: "^").dropFirst().first
+                            .map { "^\($0)" } ?? "",
+                        origin: origin, account: FirefoxStorage.account(inOrigin: origin))
+                }
         }
     }
 
@@ -45,16 +89,12 @@ public struct EmbeddedWhatsAppScanner: SourceScanner {
         return name == origin || name.hasPrefix(origin + "^")
     }
 
-    private func source(profile: URL, origin: URL) -> DetectedSource {
-        let folder = profile.lastPathComponent
-        let container = origin.lastPathComponent.split(separator: "^").dropFirst().first.map { "^\($0)" } ?? ""
-        return DetectedSource(
-            id: "org.mozilla.firefox/\(folder)\(container)", kind: .firefox, appName: "Firefox",
-            bundleID: "org.mozilla.firefox", profileID: folder,
-            profileName: folder.split(separator: ".", maxSplits: 1).last.map(String.init),
-            account: FirefoxStorage.account(inOrigin: origin),
-            readiness: .notSupportedYet("AskChats cannot back up WhatsApp in Firefox yet. "
-                + "Link this number to a supported browser to back it up."),
-            dataLocation: origin)
+    private func source(
+        id: String, profile: String?, account: AccountID?, readiness: Readiness, dataLocation: URL?
+    ) -> DetectedSource {
+        DetectedSource(
+            id: "org.mozilla.firefox/\(id)", kind: .firefox, appName: "Firefox", bundleID: "org.mozilla.firefox",
+            profileID: profile, profileName: profile?.split(separator: ".", maxSplits: 1).last.map(String.init),
+            account: account, readiness: readiness, dataLocation: dataLocation)
     }
 }

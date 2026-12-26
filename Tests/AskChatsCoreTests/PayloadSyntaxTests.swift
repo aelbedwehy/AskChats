@@ -7,16 +7,16 @@ private let node = ["/opt/homebrew/bin/node", "/usr/local/bin/node", "/usr/bin/n
 
 private func programs() throws -> [String] {
     let account = try #require(AccountID(rawValue: "201000000001"))
-    let bodies = [
-        WebPayload.preflight, WebPayload.reactions,
-        try WebPayload.messageIDs(after: nil, count: 10), try WebPayload.messageIDs(after: "k\"'\u{2028}", count: 10),
-        try WebPayload.records(WebPayload.contactStore, after: nil, count: 10),
-        try WebPayload.records(WebPayload.chatStore, after: "a", count: 10),
-        try WebPayload.records(WebPayload.groupStore, after: nil, count: 10),
-        try WebPayload.messages(["false_201000000002@c.us_A"]),
+    let operations: [PageOperation] = [
+        .preflight, .reactions, .state,
+        .messageIDs(after: nil, count: 10), .messageIDs(after: "k\"'\u{2028}", count: 10),
+        .records(.contact, after: nil, count: 10), .records(.chat, after: "a", count: 10),
+        .records(.groupMetadata, after: nil, count: 10),
+        .messages(ids: ["false_201000000002@c.us_A"]), .file(messageID: "false_201000000002@c.us_A\"</script>"),
     ]
-    return try bodies.map { try WebPayload.wrapped($0, attribute: "data-askc-1", account: account) }
-        + [WebPayload.numberProbe, try WebPayload.read(attribute: "data-askc-1"), try WebPayload.remove(attribute: "data-askc-1")]
+    return try operations.map { try WebPayload.wrapped($0, attribute: "data-askc-1", account: account) }
+        + [PageScript.numberProbe, try WebPayload.read(attribute: "data-askc-1", from: 0, size: 10),
+           try WebPayload.remove(attribute: "data-askc-1")]
 }
 
 @Suite struct PayloadSyntaxTests {

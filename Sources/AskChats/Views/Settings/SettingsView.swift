@@ -4,12 +4,14 @@ struct SettingsView: View {
     let model: AppModel
     let reminder: ReminderController
     let loginItem: LoginItem
+    let updater: Updater
 
     var body: some View {
         Form {
             general
             ReminderSection(reminder: reminder)
             ArchiveSection(model: model)
+            UpdateSection(updater: updater)
         }
         .formStyle(.grouped)
         .frame(width: Theme.Size.settingsWidth)

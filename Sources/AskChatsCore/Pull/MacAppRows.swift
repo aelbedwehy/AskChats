@@ -57,6 +57,25 @@ enum MacAppRows {
             .map { MacAppMapper.message($0, directory: directory) }
     }
 
+    /// Where the files of one message are recorded, as WhatsApp wrote the paths.
+    static func filePaths(_ database: Database, key: MessageKey) throws -> [String] {
+        // Messages without a stanza ID are archived under their row number.
+        let row = key.stanzaID.hasPrefix("mac-row-") ? Int64(key.stanzaID.dropFirst("mac-row-".count)) : nil
+        let sql = """
+            SELECT m.ZCHATSESSION AS session, s.ZCONTACTJID AS jid, i.ZMEDIALOCALPATH AS path
+            FROM ZWAMESSAGE m JOIN ZWAMEDIAITEM i ON i.Z_PK = m.ZMEDIAITEM
+            LEFT JOIN ZWACHATSESSION s ON s.Z_PK = m.ZCHATSESSION
+            WHERE \(row == nil ? "m.ZSTANZAID = ?" : "m.Z_PK = ?") ORDER BY m.Z_PK
+            """
+        let argument: DatabaseValue = row?.databaseValue ?? key.stanzaID.databaseValue
+        return try Row.fetchAll(database, sql: sql, arguments: [argument]).compactMap { found in
+            let session: Int64 = found["session"] ?? 0
+            guard MacAppDirectory.chatID(jid: found["jid"], session: session) == key.chatID,
+                  let path: String = found["path"], !path.isEmpty else { return nil }
+            return path
+        }
+    }
+
     /// Core Data dates count seconds from 2001.
     static func date(_ seconds: Double?) -> Date? {
         seconds.map(Date.init(timeIntervalSinceReferenceDate:))

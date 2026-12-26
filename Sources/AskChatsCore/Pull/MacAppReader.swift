@@ -1,13 +1,29 @@
 import Foundation
 import GRDB
 
-/// Reads the WhatsApp Mac app's database, read-only. Media details are kept; files are not copied yet.
+/// Why a file was left where it is although WhatsApp has it.
+struct MediaTooLarge: Error, LocalizedError {
+    var errorDescription: String? { "This file is larger than 100 MB, so it was not copied. Open it in WhatsApp." }
+}
+
+/// Reads the WhatsApp Mac app's database and downloaded files, read-only.
 public struct MacAppReader: SourceReader {
-    private let file: URL
+    private let databaseFile: URL
+    private let isRunning: @Sendable (String) -> Bool
+    private let fileLimit: Int
+    private let seen = MacAppSyncMemory()
     private static let chunk = 800
     private static let listPage = 5000
+    /// The app keeps downloaded files here, beside its database.
+    private static let mediaFolder = "Message"
 
-    public init(database: URL) { file = database }
+    public init(database: URL) { self.init(database: database, isRunning: ScanEnvironment.runningApplicationCheck) }
+
+    init(database: URL, isRunning: @escaping @Sendable (String) -> Bool, fileLimit: Int = 100 * 1024 * 1024) {
+        databaseFile = database
+        self.isRunning = isRunning
+        self.fileLimit = fileLimit
+    }
 
     public func currentAccount() async throws -> AccountID {
         let queue = try open()
@@ -47,6 +63,53 @@ public struct MacAppReader: SourceReader {
         }
     }
 
+    /// The app says nothing about its connection, so running counts as connected, and anything new
+    /// since the last call counts as still receiving.
+    public func syncState() async throws -> SyncState {
+        let queue = try open()
+        let mark: MacAppSyncMemory.Mark
+        do {
+            mark = try await queue.read { database in
+                let row = try Row.fetchOne(
+                    database, sql: "SELECT MAX(Z_PK) AS last, MAX(ZMESSAGEDATE) AS newest FROM ZWAMESSAGE")
+                return MacAppSyncMemory.Mark(lastRow: row?["last"], newest: row?["newest"])
+            }
+        } catch is DatabaseError {
+            throw SourceError.unexpectedData("the messages could not be read")
+        }
+        let running = isRunning(MacAppDatabase.bundleID)
+        let changed = seen.hasChanged(to: mark)
+        return SyncState(isConnected: running, isSyncing: running && changed, newestMessageAt: MacAppRows.date(mark.newest))
+    }
+
+    /// Only files the app has already downloaded can be copied.
+    public func file(for request: MediaRequest) async throws -> MediaFile {
+        let queue = try open()
+        let paths = try await queue.read { database in
+            // Refuses a database that no longer has the expected columns.
+            _ = try MacAppSchema(database)
+            return try MacAppRows.filePaths(database, key: request.key)
+        }
+        let root = databaseFile.deletingLastPathComponent().appendingPathComponent(Self.mediaFolder, isDirectory: true)
+        guard SafePaths.itemType(root) == .typeDirectory else { throw SourceError.fileUnavailable }
+        for path in paths {
+            // A path that leaves the folder or passes through a link is never followed.
+            guard let found = (try? SafePaths.regularFile(path, under: root)) ?? nil else { continue }
+            return try read(found)
+        }
+        throw SourceError.fileUnavailable
+    }
+
+    private func read(_ file: URL) throws -> MediaFile {
+        guard let handle = try? FileHandle(forReadingFrom: file) else { throw SourceError.fileUnavailable }
+        defer { try? handle.close() }
+        guard try handle.seekToEnd() <= UInt64(fileLimit) else { throw MediaTooLarge() }
+        try handle.seek(toOffset: 0)
+        let data = try handle.readToEnd() ?? Data()
+        guard !data.isEmpty else { throw SourceError.fileUnavailable }
+        return MediaFile(data: data, fileExtension: file.pathExtension.isEmpty ? nil : file.pathExtension)
+    }
+
     private func wanted(_ rows: [MacAppRows.Indexed], since: Date, sink: any PullSink) async throws -> [MacAppRows.Indexed] {
         var wanted: [MacAppRows.Indexed] = []
         for start in stride(from: 0, to: rows.count, by: Self.listPage) {
@@ -58,10 +121,28 @@ public struct MacAppReader: SourceReader {
     }
 
     private func open() throws -> DatabaseQueue {
-        switch MacAppDatabase.access(file) {
+        switch MacAppDatabase.access(databaseFile) {
         case .missing: throw SourceError.unexpectedData("the WhatsApp database is not there")
         case .denied: throw SourceError.notReady(.needsPermission(MacAppScanner.accessSteps))
-        case .readable: return try MacAppDatabase.openReadOnly(file)
+        case .readable: return try MacAppDatabase.openReadOnly(databaseFile)
+        }
+    }
+}
+
+/// What the database held at the last look.
+private final class MacAppSyncMemory: @unchecked Sendable {
+    struct Mark: Equatable, Sendable {
+        var lastRow: Int64?
+        var newest: Double?
+    }
+
+    private let lock = NSLock()
+    private var last: Mark?
+
+    func hasChanged(to mark: Mark) -> Bool {
+        lock.withLock {
+            defer { last = mark }
+            return last.map { $0 != mark } ?? false
         }
     }
 }

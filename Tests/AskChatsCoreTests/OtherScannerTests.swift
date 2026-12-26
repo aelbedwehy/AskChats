@@ -33,17 +33,17 @@ private func firefoxStorage(_ home: TempFolder, number: String, compressed: Bool
     func readsTheFirefoxNumber(compressed: Bool) async throws {
         let home = try TempFolder()
         try firefoxStorage(home, number: "201000000005", compressed: compressed)
-        let found = await EmbeddedWhatsAppScanner(environment: environment(home)).scan()
+        let found = await EmbeddedWhatsAppScanner(environment: environment(home), firefox: FirefoxBridge()).scan()
         #expect(found.map(\.kind) == [.firefox])
         #expect(found.first?.account == account("201000000005"))
         #expect(found.first?.profileName == "default-release")
-        guard case .notSupportedYet = found.first?.readiness else { Issue.record("expected notSupportedYet"); return }
+        #expect(found.first?.readiness == .needsAppOpen)
     }
 
     @Test func aFirefoxProfileWithUnreadableStorageHasNoNumber() async throws {
         let home = try TempFolder()
         try home.folder("\(support)/Firefox/Profiles/x.default/storage/default/https+++web.whatsapp.com^userContextId=2")
-        let found = await EmbeddedWhatsAppScanner(environment: environment(home)).scan()
+        let found = await EmbeddedWhatsAppScanner(environment: environment(home), firefox: FirefoxBridge()).scan()
         #expect(found.map(\.account) == [nil])
     }
 

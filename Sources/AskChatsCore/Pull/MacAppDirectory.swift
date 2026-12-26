@@ -64,7 +64,7 @@ struct MacAppDirectory: Sendable {
         var seen: Set<String> = []
         for row in try Row.fetchAll(database, sql: sql) {
             let session: Int64 = row["pk"]
-            let jid = Self.filled(row["jid"]).map(WhatsAppID.normalized) ?? "session-\(session)"
+            let jid = Self.chatID(jid: row["jid"], session: session)
             chatIDBySession[session] = jid
             let kind = WhatsAppID.chatKind(jid)
             let partner = Self.filled(row["partner"])
@@ -74,6 +74,11 @@ struct MacAppDirectory: Sendable {
             chats.append(Chat(
                 id: jid, kind: kind, name: partner ?? names[jid] ?? WhatsAppID.user(jid), isArchived: isArchived))
         }
+    }
+
+    /// A chat without an address is known by its row.
+    static func chatID(jid: String?, session: Int64) -> String {
+        filled(jid).map(WhatsAppID.normalized) ?? "session-\(session)"
     }
 
     private mutating func remember(_ jid: String?, _ name: String?) {

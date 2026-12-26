@@ -10,10 +10,12 @@ let package = Package(
     ],
     dependencies: [
         .package(url: "https://github.com/groue/GRDB.swift.git", from: "7.12.0"),
+        // Pinned exactly: it replaces the app on users' Macs, so a new version is a deliberate choice.
+        .package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.11.1"),
     ],
     targets: [
         .target(name: "AskChatsCore", dependencies: [.product(name: "GRDB", package: "GRDB.swift")]),
-        .executableTarget(name: "AskChats", dependencies: ["AskChatsCore"]),
+        .executableTarget(name: "AskChats", dependencies: ["AskChatsCore", .product(name: "Sparkle", package: "Sparkle")]),
         // Named so that it cannot collide with `AskChats` on a disk that ignores case. Shipped as `askchats`.
         .executableTarget(name: "AskChatsTool", dependencies: ["AskChatsCore"]),
         .testTarget(name: "AskChatsCoreTests", dependencies: ["AskChatsCore"]),

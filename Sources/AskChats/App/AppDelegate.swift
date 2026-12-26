@@ -2,7 +2,7 @@ import AppKit
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    let launch = Launch(options: LaunchOptions(arguments: CommandLine.arguments))
+    let launch = Launch(options: UpdateTest.options(LaunchOptions(arguments: CommandLine.arguments)))
     private var notification: ReminderNotification?
 
     func applicationDidFinishLaunching(_ aNotification: Notification) {
@@ -10,6 +10,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Run outside an app bundle there is no menu bar identity; this makes the window usable.
         if Bundle.main.bundleIdentifier == nil { NSApp.setActivationPolicy(.regular) }
         registerReminder()
+        // Before the guard: an app that cannot open its archive must still be able to get a fix.
+        launch.updater.start()
         guard let model = launch.model else { return }
         Task {
             await model.start()
