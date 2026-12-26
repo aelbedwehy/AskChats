@@ -14,7 +14,8 @@ let package = Package(
     targets: [
         .target(name: "AskChatsCore", dependencies: [.product(name: "GRDB", package: "GRDB.swift")]),
         .executableTarget(name: "AskChats", dependencies: ["AskChatsCore"]),
-        .executableTarget(name: "askchats-scan", dependencies: ["AskChatsCore"], path: "Sources/Scan"),
+        // Named so that it cannot collide with `AskChats` on a disk that ignores case. Shipped as `askchats`.
+        .executableTarget(name: "AskChatsTool", dependencies: ["AskChatsCore"]),
         .testTarget(name: "AskChatsCoreTests", dependencies: ["AskChatsCore"]),
         .testTarget(
             name: "AskChatsTests", dependencies: ["AskChats", "AskChatsCore"],

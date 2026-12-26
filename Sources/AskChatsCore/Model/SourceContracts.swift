@@ -61,6 +61,32 @@ public protocol SourceReader: Sendable {
     func currentAccount() async throws -> AccountID
     /// Read-only: must not open chats, mark anything as read, or send anything.
     func pull(options: PullOptions, into sink: any PullSink) async throws
+    /// How far WhatsApp itself has caught up with the phone.
+    func syncState() async throws -> SyncState
+    /// The file of one message. Throws `fileUnavailable` when WhatsApp no longer has it.
+    func file(for request: MediaRequest) async throws -> MediaFile
+}
+
+extension SourceReader {
+    public func syncState() async throws -> SyncState { SyncState(isConnected: true, isSyncing: false, newestMessageAt: nil) }
+    public func file(for request: MediaRequest) async throws -> MediaFile { throw SourceError.fileUnavailable }
+}
+
+public struct SyncState: Sendable, Equatable {
+    public var isConnected: Bool
+    /// Messages are still arriving from the phone.
+    public var isSyncing: Bool
+    public var newestMessageAt: Date?
+
+    public init(isConnected: Bool, isSyncing: Bool, newestMessageAt: Date?) {
+        self.isConnected = isConnected; self.isSyncing = isSyncing; self.newestMessageAt = newestMessageAt
+    }
+}
+
+public struct MediaFile: Sendable, Equatable {
+    public var data: Data
+    public var fileExtension: String?
+    public init(data: Data, fileExtension: String?) { self.data = data; self.fileExtension = fileExtension }
 }
 
 public enum SourceError: Error, Equatable, LocalizedError {
@@ -69,6 +95,7 @@ public enum SourceError: Error, Equatable, LocalizedError {
     case accountChanged(expected: AccountID, found: AccountID)
     case scriptFailed(String)
     case unexpectedData(String)
+    case fileUnavailable
 
     public var errorDescription: String? {
         switch self {
@@ -83,6 +110,7 @@ public enum SourceError: Error, Equatable, LocalizedError {
         case .accountChanged(let expected, let found):
             "You approved \(expected.masked), but \(found.masked) is signed in now. Nothing was backed up."
         case .scriptFailed(let detail): "The browser did not answer: \(detail)"
+        case .fileUnavailable: "WhatsApp no longer has this file."
         case .unexpectedData(let detail): "WhatsApp's data was not in the expected form: \(detail)"
         }
     }

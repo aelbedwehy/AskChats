@@ -7,6 +7,8 @@ public struct AppFolders: Sendable, Equatable {
 
     public var database: URL { root.appendingPathComponent("archive.sqlite") }
     public var media: URL { root.appendingPathComponent("media", isDirectory: true) }
+    /// The socket the running app listens on.
+    public var link: URL { root.appendingPathComponent("link.sock") }
     public var exports: URL { root.appendingPathComponent("exports", isDirectory: true) }
 
     private static let name = "AskChats"
