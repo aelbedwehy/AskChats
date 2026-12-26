@@ -9,6 +9,7 @@ enum Schema {
             try db.execute(sql: messageTables)
             try db.execute(sql: runTable)
         }
+        migrator.registerMigration("v2") { db in try db.execute(sql: upkeepTables) }
         return migrator
     }
 
@@ -49,6 +50,26 @@ enum Schema {
             PRIMARY KEY (account, chatID, stanzaID, senderID)
         ) WITHOUT ROWID;
         CREATE VIRTUAL TABLE messageSearch USING fts5(body, tokenize = 'unicode61 remove_diacritics 2', prefix = '2 3');
+        """
+
+    /// `mode` is the user's decision about a number. `removalID` marks a message the user deleted here.
+    private static let upkeepTables = """
+        ALTER TABLE account ADD COLUMN mode TEXT NOT NULL DEFAULT 'ask';
+        CREATE TABLE removal (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, account TEXT NOT NULL, chatID TEXT, before DOUBLE,
+            removedAt DOUBLE NOT NULL, messages INTEGER NOT NULL, erasedAt DOUBLE
+        );
+        ALTER TABLE message ADD COLUMN removalID INTEGER;
+        CREATE INDEX messageRemoval ON message (removalID) WHERE removalID IS NOT NULL;
+        CREATE INDEX messageMedia ON message (account, kind, sortAt) WHERE hasMedia;
+        CREATE TABLE mediaAttempt (
+            messageID INTEGER PRIMARY KEY REFERENCES message(id) ON DELETE CASCADE,
+            attempts INTEGER NOT NULL, lastAt DOUBLE NOT NULL, reason TEXT NOT NULL
+        );
+        CREATE TABLE mediaText (
+            messageID INTEGER PRIMARY KEY REFERENCES message(id) ON DELETE CASCADE, text TEXT NOT NULL, readAt DOUBLE NOT NULL
+        );
+        CREATE VIRTUAL TABLE mediaSearch USING fts5(body, tokenize = 'unicode61 remove_diacritics 2', prefix = '2 3');
         """
 
     private static let runTable = """

@@ -20,10 +20,13 @@ public struct AccountSummary: Identifiable, Hashable, Sendable {
     public var chatCount: Int
     public var messageCount: Int
     public var lastBackupAt: Date?
+    public var mode: SyncMode
 
-    public init(id: AccountID, label: String?, chatCount: Int, messageCount: Int, lastBackupAt: Date?) {
+    public init(
+        id: AccountID, label: String?, chatCount: Int, messageCount: Int, lastBackupAt: Date?, mode: SyncMode = .ask
+    ) {
         self.id = id; self.label = label; self.chatCount = chatCount
-        self.messageCount = messageCount; self.lastBackupAt = lastBackupAt
+        self.messageCount = messageCount; self.lastBackupAt = lastBackupAt; self.mode = mode
     }
 }
 

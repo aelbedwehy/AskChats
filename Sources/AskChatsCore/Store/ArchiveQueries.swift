@@ -5,28 +5,29 @@ import GRDB
 enum ArchiveQueries {
     static func accounts(_ db: Database) throws -> [AccountSummary] {
         let rows = try Row.fetchAll(db, sql: """
-            SELECT id, label, lastBackupAt,
-                (SELECT COUNT(DISTINCT chatID) FROM message WHERE account = account.id) AS chatCount,
-                (SELECT COUNT(*) FROM message WHERE account = account.id) AS messageCount
+            SELECT id, label, lastBackupAt, mode,
+                (SELECT COUNT(DISTINCT chatID) FROM message WHERE account = account.id AND removalID IS NULL) AS chatCount,
+                (SELECT COUNT(*) FROM message WHERE account = account.id AND removalID IS NULL) AS messageCount
             FROM account ORDER BY id
             """)
         return rows.compactMap { row in
             guard let id = AccountID(rawValue: row["id"]) else { return nil }
             return AccountSummary(
                 id: id, label: row["label"], chatCount: row["chatCount"], messageCount: row["messageCount"],
-                lastBackupAt: Date(stored: row["lastBackupAt"]))
+                lastBackupAt: Date(stored: row["lastBackupAt"]), mode: SyncMode(rawValue: row["mode"]) ?? .ask)
         }
     }
 
     static func chats(_ db: Database, account: AccountID, nameFilter: String) throws -> [ChatSummary] {
         let rows = try Row.fetchAll(db, sql: """
-            WITH counts AS (SELECT chatID, COUNT(*) AS total FROM message WHERE account = :account GROUP BY chatID)
+            WITH counts AS (
+                SELECT chatID, COUNT(*) AS total FROM message WHERE account = :account AND removalID IS NULL GROUP BY chatID)
             SELECT chat.id, chat.kind, chat.name, chat.isArchived, counts.total,
                 last.kind AS lastKind, last.text, last.fileName, last.sentAt
             FROM counts
             JOIN chat ON chat.account = :account AND chat.id = counts.chatID
             JOIN message AS last ON last.id = (
-                SELECT id FROM message WHERE account = :account AND chatID = counts.chatID
+                SELECT id FROM message WHERE account = :account AND chatID = counts.chatID AND removalID IS NULL
                 ORDER BY sortAt DESC, id DESC LIMIT 1)
             ORDER BY last.sortAt DESC, last.id DESC
             """, arguments: ["account": account.rawValue])

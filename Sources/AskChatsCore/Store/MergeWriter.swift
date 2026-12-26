@@ -27,7 +27,9 @@ struct MergeWriter {
         let unique = MessageMerger.deduplicated(messages.map { (message: $0.value, seenAt: $0.seenAt) })
         for (message, seenAt) in unique {
             if knownChats.insert(message.key.chatID).inserted { try ensureChat(message.key.chatID) }
-            if let (rowID, existing) = try find(message.key) {
+            if let (rowID, existing, isRemoved) = try find(message.key) {
+                // What the user deleted here stays deleted, even though WhatsApp still has it.
+                if isRemoved { continue }
                 result = result + (try update(rowID, existing: existing, incoming: message, seenAt: seenAt))
             } else {
                 try insert(message, seenAt: seenAt)
@@ -37,13 +39,13 @@ struct MergeWriter {
         return result
     }
 
-    private func find(_ key: MessageKey) throws -> (Int64, StoredMessage)? {
+    private func find(_ key: MessageKey) throws -> (Int64, StoredMessage, isRemoved: Bool)? {
         let statement = try db.cachedStatement(
-            sql: "SELECT id, \(StoredMessage.columns) FROM message WHERE account = ? AND chatID = ? AND stanzaID = ?")
+            sql: "SELECT id, removalID, \(StoredMessage.columns) FROM message WHERE account = ? AND chatID = ? AND stanzaID = ?")
         guard let row = try Row.fetchOne(statement, arguments: [account.rawValue, key.chatID, key.stanzaID]) else {
             return nil
         }
-        return (row["id"], StoredMessage(row: row))
+        return (row["id"], StoredMessage(row: row), row["removalID"] as Int64? != nil)
     }
 
     private func insert(_ message: Message, seenAt: Date) throws {
@@ -98,7 +100,7 @@ struct MergeWriter {
 
     /// An imported history entry. Skipped when this exact one is already there.
     private func restore(_ edit: ReplacedText) throws {
-        guard let (rowID, _) = try find(edit.key) else { return }
+        guard let (rowID, _, isRemoved) = try find(edit.key), !isRemoved else { return }
         let at = edit.replacedAt.timeIntervalSinceReferenceDate
         let known = try db.cachedStatement(sql: "SELECT 1 FROM edit WHERE messageID = ? AND text = ? AND replacedAt = ?")
         guard try Row.fetchOne(known, arguments: [rowID, edit.text, at]) == nil else { return }

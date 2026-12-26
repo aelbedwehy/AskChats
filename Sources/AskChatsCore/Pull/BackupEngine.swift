@@ -1,10 +1,15 @@
 import Foundation
 
-/// Proof that the user said yes to backing up this exact number. Only UI code acting on a user's answer creates one.
+/// Proof that the user said yes to backing up this exact number: just now, or once for all by making it automatic.
 public struct BackupApproval: Sendable {
     public let account: AccountID
     public let approvedAt: Date
     public init(userApproved account: AccountID, at date: Date = .now) { self.account = account; approvedAt = date }
+
+    /// The yes given once for all. `nil` unless the user made this number automatic.
+    public static func standing(for account: AccountID, in store: ArchiveStore, at date: Date = .now) throws -> BackupApproval? {
+        try store.mode(for: account) == .automatic ? BackupApproval(userApproved: account, at: date) : nil
+    }
 
     static let validity: TimeInterval = 10 * 60
     func isValid(at date: Date) -> Bool { (0...Self.validity).contains(date.timeIntervalSince(approvedAt)) }
@@ -12,7 +17,14 @@ public struct BackupApproval: Sendable {
 
 public enum BackupError: Error, Equatable, LocalizedError {
     case approvalExpired
-    public var errorDescription: String? { "The approval is too old. Confirm the number again." }
+    case numberIsOff(AccountID)
+
+    public var errorDescription: String? {
+        switch self {
+        case .approvalExpired: "The approval is too old. Confirm the number again."
+        case .numberIsOff(let account): "\(account.masked) is set to never sync. Nothing was read."
+        }
+    }
 }
 
 public struct BackupProgress: Sendable, Equatable {
@@ -37,6 +49,7 @@ public struct BackupEngine: Sendable {
         guard live == approval.account else {
             throw SourceError.accountChanged(expected: approval.account, found: live)
         }
+        guard try store.mode(for: live) != .never else { throw BackupError.numberIsOff(live) }
         let run = try store.beginRun(account: live, sourceID: sourceID, at: now)
         let sink = StoreSink(store: store, account: live, mergedAt: now, onProgress: onProgress)
         do {

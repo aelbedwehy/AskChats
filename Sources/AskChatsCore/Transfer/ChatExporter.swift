@@ -54,7 +54,7 @@ public enum ChatExporter {
             db,
             sql: """
                 SELECT id, \(StoredMessage.columns) FROM message
-                WHERE account = ? AND chatID = ? ORDER BY sortAt, id
+                WHERE account = ? AND chatID = ? AND removalID IS NULL ORDER BY sortAt, id
                 """,
             arguments: [account.rawValue, chatID])
         while let row = try cursor.next() {

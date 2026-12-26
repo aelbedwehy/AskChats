@@ -15,13 +15,9 @@ struct AppEnvironment: Sendable {
     var importArchive: Transfer
 
     static func live() throws -> AppEnvironment {
-        let folder = URL.applicationSupportDirectory.appending(path: "AskChats", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(
-            at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700]
-        )
-        let store = try ArchiveStore(url: folder.appending(path: "archive.sqlite"))
-
-        let media = folder.appending(path: "media", directoryHint: .isDirectory)
+        let folders = try AppFolders.live()
+        let store = try ArchiveStore(url: folders.database)
+        let media = folders.media
         let exportArchive: Transfer = { url in
             try ArchiveExporter.exportArchive(store: store, accounts: try store.accounts().map(\.id), to: url, mediaRoot: media)
         }
@@ -32,7 +28,7 @@ struct AppEnvironment: Sendable {
         return AppEnvironment(
             isDemo: false, archive: store, scanner: CombinedScanner(environment: .live()),
             backups: EngineBackupRunner(engine: BackupEngine(store: store), makeReader: SourceReaderFactory.reader(for:)),
-            archiveFolder: folder, exportArchive: exportArchive, importArchive: importArchive
+            archiveFolder: folders.root, exportArchive: exportArchive, importArchive: importArchive
         )
     }
 

@@ -26,7 +26,7 @@ enum RecordQueries {
 
     /// In the order they were archived, so equal dates keep their order after an import.
     static func messages(_ db: Database, _ account: AccountID, _ body: (Seen<Message>) throws -> Void) throws {
-        try forEach(db, "SELECT \(StoredMessage.columns) FROM message WHERE account = ? ORDER BY id", account) { row in
+        try forEach(db, "SELECT \(StoredMessage.columns) FROM message WHERE account = ? AND removalID IS NULL ORDER BY id", account) { row in
             let stored = StoredMessage(row: row)
             try body(Seen(value: stored.message, seenAt: stored.versionAt))
         }
@@ -35,7 +35,8 @@ enum RecordQueries {
     static func edits(_ db: Database, _ account: AccountID, _ body: (ReplacedText) throws -> Void) throws {
         let sql = """
             SELECT message.chatID, message.stanzaID, edit.text, edit.replacedAt
-            FROM edit JOIN message ON message.id = edit.messageID WHERE message.account = ? ORDER BY edit.id
+            FROM edit JOIN message ON message.id = edit.messageID
+            WHERE message.account = ? AND message.removalID IS NULL ORDER BY edit.id
             """
         try forEach(db, sql, account) { row in
             let key = MessageKey(chatID: row["chatID"], stanzaID: row["stanzaID"])
@@ -46,7 +47,12 @@ enum RecordQueries {
 
     /// Removed reactions are included, so an import knows they were removed.
     static func reactions(_ db: Database, _ account: AccountID, _ body: (Seen<Reaction>) throws -> Void) throws {
-        try forEach(db, "SELECT * FROM reaction WHERE account = ?", account) { row in
+        let sql = """
+            SELECT * FROM reaction WHERE account = ? AND NOT EXISTS (
+                SELECT 1 FROM message WHERE message.account = reaction.account AND message.chatID = reaction.chatID
+                    AND message.stanzaID = reaction.stanzaID AND removalID IS NOT NULL)
+            """
+        try forEach(db, sql, account) { row in
             let key = MessageKey(chatID: row["chatID"], stanzaID: row["stanzaID"])
             let reaction = Reaction(
                 message: key, senderID: row["senderID"], senderName: row["senderName"], emoji: row["emoji"],

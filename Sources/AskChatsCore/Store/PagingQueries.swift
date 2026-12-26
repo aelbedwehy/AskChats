@@ -14,7 +14,7 @@ struct PageQuery {
 
     /// Returned in reading order.
     func fetch(_ db: Database, _ range: Range, limit: Int) throws -> [ArchivedMessage] {
-        var condition = "account = ? AND chatID = ?"
+        var condition = "account = ? AND chatID = ? AND removalID IS NULL"
         var arguments: StatementArguments = [account.rawValue, chatID]
         var direction = "DESC"
         switch range {
