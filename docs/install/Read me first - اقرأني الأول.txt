@@ -1,0 +1,37 @@
+OldNumber - الرقم القديم
+========================
+
+التثبيت
+1. اسحب OldNumber على فولدر Applications.
+2. افتحه من Applications. أول مرة الماك هيقولك إنه مش قادر يتأكد من البرنامج، لأنه مش متسجل عند Apple. دوس Done، وماتدوسش Move to Trash.
+3. افتح System Settings > Privacy & Security، وانزل تحت لحد ما تلاقي اسم OldNumber، ودوس Open Anyway.
+4. اكتب باسورد الماك. الخطوات دي مرة واحدة بس.
+
+أول نسخة احتياطية
+1. افتح WhatsApp Web في Chrome، وسجّل دخول بالرقم.
+2. من قايمة Chrome اللي فوق: View > Developer > Allow JavaScript from Apple Events.
+3. في OldNumber اختار الرقم من On this Mac، ودوس Back Up.
+4. اتأكد من الرقم اللي ظاهر قدامك، ووافق.
+
+مهم
+- الرسايل بتتحفظ على الماك ده بس، ومش بتترفع في أي مكان.
+- الملفات مش متشفّرة. شغّل FileVault من System Settings > Privacy & Security.
+- لما تخلص تقدر تقفل إعداد Chrome تاني.
+
+
+Install
+1. Drag OldNumber to the Applications folder.
+2. Open it from Applications. The first time, macOS says it cannot check the app, because it is not registered with Apple. Click Done, not Move to Trash.
+3. Open System Settings > Privacy & Security, scroll down to OldNumber and click Open Anyway.
+4. Enter your Mac password. You only do this once.
+
+First backup
+1. Open WhatsApp Web in Chrome and sign in with the number.
+2. In Chrome's menu bar: View > Developer > Allow JavaScript from Apple Events.
+3. In OldNumber, pick the number under On this Mac and click Back Up.
+4. Check the number on screen, then approve.
+
+Good to know
+- Messages stay on this Mac. Nothing is uploaded.
+- The archive is not encrypted. Turn on FileVault in System Settings > Privacy & Security.
+- You can turn the Chrome setting off again afterwards.
