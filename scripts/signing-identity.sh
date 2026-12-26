@@ -169,7 +169,8 @@ CONF
     -out "$WORK/identity.p12" -passout env:PASS
   mkdir -p "$(dirname "$KEYCHAIN")"
   install_identity "$WORK/identity.p12" "$passphrase"
-  lock
+  # A release made right after creating the identity needs no password prompt.
+  [[ -n "${ASKCHATS_KEYCHAIN_UNLOCKED:-}" ]] || lock
   find_identity
 }
 
@@ -241,7 +242,8 @@ case "${1:-create}" in
   export) export_backup "${2:-}" ;;
   import) import_backup "${2:-}" ;;
   codesign) shift; run_codesign "$@" ;;
-  unlock) find_identity >/dev/null || fail "there is no signing identity yet. Run $0 first."; unlock ;;
+  unlock) [[ -z "${ASKCHATS_KEYCHAIN_UNLOCKED:-}" ]] || exit 0
+          find_identity >/dev/null || fail "there is no signing identity yet. Run $0 first."; unlock ;;
   lock) lock ;;
   *) fail "unknown command: $1" ;;
 esac
