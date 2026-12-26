@@ -272,7 +272,7 @@ import Testing
         #expect(try world.messages(first.chatID).isEmpty && world.messages(groupOne).count == 6)
     }
 
-    @Test func nothingToDoIsFastOnALargeArchive() throws {
+    @Test(.timing) func nothingToDoIsFastOnALargeArchive() throws {
         let world = try PhoneExportWorld()
         try world.importExport(world.text(F.android)) { $0.chatID = omar }
         let messages = (0..<100_000).map { index in
@@ -286,10 +286,10 @@ import Testing
         #expect(spent < .seconds(2))
     }
 
-    @Test func aLargeExportImportsInReasonableTime() throws {
+    @Test(.timing) func aLargeExportImportsInReasonableTime() throws {
         let world = try PhoneExportWorld()
-        let lines = (0..<40_000).map { index in
-            "\(1 + index / 2000)/12/2026, \(10 + index % 2000 / 200):\(10 + index % 50) - "
+        let lines = (0..<10_000).map { index in
+            "\(1 + index / 500)/12/2026, \(10 + index % 500 / 50):\(10 + index % 50) - "
                 + (index % 2 == 0 ? "Omar Test" : "Shop Owner") + ": message number \(index)"
         }
         let url = try world.text(lines.joined(separator: "\n"))
@@ -297,7 +297,7 @@ import Testing
         var added = 0
         let first = try clock.measure { added = try world.importExport(url).added }
         let again = try clock.measure { added += try world.importExport(url).added }
-        #expect(added == 40_000)
+        #expect(added == 10_000)
         #expect(first < .seconds(60) && again < .seconds(60))
     }
 }

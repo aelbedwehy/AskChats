@@ -8,6 +8,11 @@ protocol ArchiveReading: Sendable {
     func chats(account: AccountID, nameFilter: String) throws -> [ChatSummary]
     func messages(account: AccountID, chatID: String, before: ArchivedMessage?, limit: Int) throws -> [ArchivedMessage]
     func messages(around hit: ArchivedMessage, account: AccountID, chatID: String, limit: Int) throws -> [ArchivedMessage]
+    func setMode(_ mode: SyncMode, for account: AccountID) throws
+    func previewRemoval(_ request: RemovalRequest) throws -> RemovalPreview
+    func remove(_ request: RemovalRequest, at date: Date) throws -> Removal?
+    func restore(removal id: Int64) throws
+    func removals() throws -> [Removal]
     func search(_ query: String, account: AccountID?, limit: Int) throws -> [SearchHit]
 }
 

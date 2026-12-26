@@ -123,7 +123,8 @@ struct BackupModelTests {
     private let request = BackupRequest(source: DemoScanner.sources[0], account: DemoNumbers.shop)
 
     private func model() -> BackupModel {
-        BackupModel(runner: DemoBackupRunner(archive: DemoArchive()))
+        let archive = DemoArchive()
+        return BackupModel(sync: SyncCenter(runner: DemoBackupRunner(archive: archive), client: ArchiveClient(archive: archive)))
     }
 
     @Test func askingDoesNotStartAnything() {
@@ -141,15 +142,13 @@ struct BackupModelTests {
 
     @Test func aConfirmedBackupRunsAndReportsTheResult() async throws {
         let backup = model()
-        await confirmation { finished in
-            backup.onFinish = { finished() }
-            backup.ask(request)
-            backup.start(approval: BackupApproval(userApproved: DemoNumbers.shop))
-            while backup.stage.isRunning {
-                try? await Task.sleep(for: .milliseconds(20))
-            }
-            try? await Task.sleep(for: .milliseconds(20))
+        backup.ask(request)
+        backup.start(approval: BackupApproval(userApproved: DemoNumbers.shop))
+        while backup.stage.isRunning { try await Task.sleep(for: .milliseconds(20)) }
+        guard case .finished(let report) = backup.stage else {
+            Issue.record("The backup did not finish.")
+            return
         }
-        #expect(backup.stage == .finished(MergeResult(added: 142, updated: 3, keptAfterDeletion: 1)))
+        #expect(report.messages == MergeResult(added: 142, updated: 3, keptAfterDeletion: 1))
     }
 }

@@ -3,9 +3,10 @@ import AskChatsCore
 
 enum DemoRecords {
     static func account(
-        _ id: AccountID, label: String?, chats: Int, messages: Int, lastBackupAt: Date?
+        _ id: AccountID, label: String?, chats: Int, messages: Int, lastBackupAt: Date?, mode: SyncMode = .ask
     ) -> AccountSummary {
-        AccountSummary(id: id, label: label, chatCount: chats, messageCount: messages, lastBackupAt: lastBackupAt)
+        AccountSummary(
+            id: id, label: label, chatCount: chats, messageCount: messages, lastBackupAt: lastBackupAt, mode: mode)
     }
 
     static func chat(_ chat: Chat, messages: [ArchivedMessage]) -> ChatSummary {

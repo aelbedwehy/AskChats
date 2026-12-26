@@ -135,9 +135,15 @@ private actor CountingReader: SourceReader {
         let store = try pictures()
         let wanted = try store.mediaWanted(account: accountA, kinds: [.image], limit: 10)
         #expect(wanted.map(\.key.stanzaID) == ["p2", "p1"])
-        for _ in 0..<MediaQueries.attemptLimit { try store.mediaFailed(wanted[0].id, reason: "expired") }
         try store.mediaSaved(wanted[1].id, path: "x/y.jpg")
-        #expect(try store.mediaWanted(account: accountA, kinds: [.image], limit: 10).isEmpty)
+        try store.mediaFailed(wanted[0].id, reason: "expired", at: day(3))
+        func due(_ date: Date) throws -> Bool {
+            try !store.mediaWanted(account: accountA, kinds: [.image], limit: 10, now: date).isEmpty
+        }
+        #expect(try !due(day(3.5)))
+        #expect(try due(day(4)))
+        for _ in 1..<MediaQueries.attemptLimit { try store.mediaFailed(wanted[0].id, reason: "expired", at: day(4)) }
+        #expect(try !due(day(400)))
     }
 
     @Test func wordsInPicturesAreFoundBySearch() throws {

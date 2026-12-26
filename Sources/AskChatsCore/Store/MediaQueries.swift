@@ -3,20 +3,23 @@ import GRDB
 
 enum MediaQueries {
     /// A file that failed this often is not asked for again; WhatsApp deletes old files from its servers.
-    static let attemptLimit = 3
+    static let attemptLimit = 5
+    private static let day = 86_400.0
 
     /// Newest first, so recent files are saved before they expire.
-    static func wanted(_ db: Database, account: AccountID, kinds: Set<MessageKind>, limit: Int) throws -> [MediaRequest] {
+    /// A failed file waits 1, 4, 9, then 16 days: in the Mac app it may be there once the user has opened it.
+    static func wanted(_ db: Database, account: AccountID, kinds: Set<MessageKind>, limit: Int, now: Date) throws -> [MediaRequest] {
         guard !kinds.isEmpty else { return [] }
         let marks = databaseQuestionMarks(count: kinds.count)
         var arguments: StatementArguments = [account.rawValue]
         arguments += StatementArguments(kinds.map(\.rawValue).sorted())
-        arguments += [attemptLimit, max(limit, 0)]
+        arguments += [attemptLimit, now.timeIntervalSinceReferenceDate, day, max(limit, 0)]
         let rows = try Row.fetchAll(db, sql: """
             SELECT message.id, \(StoredMessage.columns) FROM message
             LEFT JOIN mediaAttempt ON mediaAttempt.messageID = message.id
             WHERE account = ? AND kind IN (\(marks)) AND hasMedia AND archivedPath IS NULL AND removalID IS NULL
-                AND COALESCE(mediaAttempt.attempts, 0) < ?
+                AND (mediaAttempt.messageID IS NULL OR (mediaAttempt.attempts < ?
+                    AND ? - mediaAttempt.lastAt >= ? * mediaAttempt.attempts * mediaAttempt.attempts))
             ORDER BY sortAt DESC, message.id DESC LIMIT ?
             """, arguments: arguments)
         return rows.compactMap { row in

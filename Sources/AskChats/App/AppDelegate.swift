@@ -4,6 +4,8 @@ import AppKit
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let launch = Launch(options: UpdateTest.options(LaunchOptions(arguments: CommandLine.arguments)))
     private var notification: ReminderNotification?
+    private var agentLink: AgentLink?
+    private var autoSync: AutoSync?
 
     func applicationDidFinishLaunching(_ aNotification: Notification) {
         applyAppearance()
@@ -16,7 +18,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Task {
             await model.start()
             await DemoScreens.show(launch.options, in: model, router: launch.router)
+            connect(model)
         }
+    }
+
+    func applicationWillTerminate(_ aNotification: Notification) { agentLink?.stop() }
+
+    private func connect(_ model: AppModel) {
+        guard let url = model.environment.link else { return }
+        let link = AgentLink(model: model, version: launch.updater.version) { [launch] in launch.router.openMain() }
+        // Another copy of the app is already answering and syncing, so this one only shows the archive.
+        guard link.start(at: url) else { return }
+        agentLink = link
+        let sync = AutoSync(model: model)
+        sync.start()
+        autoSync = sync
     }
 
     /// The menu bar item and the reminder keep working with the window closed.

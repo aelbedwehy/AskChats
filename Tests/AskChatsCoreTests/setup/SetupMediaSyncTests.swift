@@ -40,8 +40,10 @@ private let picture = MediaFile(data: Data("invented".utf8), fileExtension: "jpg
         let result = try await fetch(store, folder, reader, limit: 3)
         #expect(result == MediaSyncResult(saved: 2, unavailable: 1, remaining: 2))
         #expect(await asked.stanzas == ["m5", "m4", "m3"])
-        let wanted = try store.mediaWanted(account: accountA, kinds: [.image], limit: 10)
-        #expect(wanted.map(\.key.stanzaID) == ["m4", "m2", "m1"])
+        let next = try store.mediaWanted(account: accountA, kinds: [.image], limit: 10)
+        #expect(next.map(\.key.stanzaID) == ["m2", "m1"])
+        let later = try store.mediaWanted(account: accountA, kinds: [.image], limit: 10, now: .now + 2 * 86_400)
+        #expect(later.map(\.key.stanzaID) == ["m4", "m2", "m1"])
     }
 
     @Test func stopsWhenWhatsAppIsNoLongerReadyWithoutBlamingTheFiles() async throws {

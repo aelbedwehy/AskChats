@@ -13,6 +13,7 @@ final class AppModel {
     let environment: AppEnvironment
     let client: ArchiveClient
     let search = SearchModel()
+    let sync: SyncCenter
     let backup: BackupModel
 
     private(set) var accounts: [AccountSummary] = []
@@ -28,8 +29,15 @@ final class AppModel {
     init(environment: AppEnvironment) {
         self.environment = environment
         client = ArchiveClient(archive: environment.archive)
-        backup = BackupModel(runner: environment.backups)
-        backup.onFinish = { [weak self] in await self?.reload() }
+        sync = SyncCenter(runner: environment.runner, client: client)
+        backup = BackupModel(sync: sync)
+        sync.onFinish = { [weak self] in await self?.reload() }
+        sync.lookAround = { [weak self] in
+            guard let self else { return ([], []) }
+            await rescan()
+            await reload()
+            return (accounts, sources)
+        }
     }
 
     var currentAccount: AccountID? {
@@ -56,10 +64,9 @@ final class AppModel {
         return result
     }
 
-    /// The source to back a number up from, preferring one that is ready.
+    /// Where to read a number from.
     func preferredSource(for account: AccountID) -> DetectedSource? {
-        let matching = sources.filter { $0.account == account }
-        return matching.first { $0.readiness == .ready } ?? matching.first
+        sources.best(for: account)
     }
 
     func start() async {
@@ -147,7 +154,7 @@ final class AppModel {
     }
 
     func ask(_ source: DetectedSource) {
-        guard source.readiness == .ready, let request = request(for: source) else {
+        guard source.canSync, let request = request(for: source) else {
             // Show what is missing instead of a confirmation that could not work.
             backup.close()
             Task { await select(.source(source.id)) }
@@ -160,7 +167,9 @@ final class AppModel {
     func askAboutMostOverdue() async {
         await reload()
         await rescan()
-        let ready = sources.filter { $0.readiness == .ready && $0.account != nil }
+        let ready = sources.filter { source in
+            source.canSync && source.account.flatMap { summary($0)?.mode } ?? .ask == .ask
+        }
         let oldest = ready.min { lastBackup(of: $0) < lastBackup(of: $1) }
         if let source = oldest ?? sources.first {
             ask(source)

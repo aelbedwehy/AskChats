@@ -28,7 +28,7 @@ final class Launch {
             failure = error.localizedDescription
         }
         updater = .live(isDemo: options.isDemo) { [work, model] in
-            work.isBusy || model?.backup.stage.isRunning == true
+            work.isBusy || model?.sync.isBusy == true
         }
     }
 }

@@ -38,7 +38,7 @@ import Testing
         return (value, seconds)
     }
 
-    @Test func answersQuicklyOverAHundredThousandMessages() throws {
+    @Test(.timing) func answersQuicklyOverAHundredThousandMessages() throws {
         let scratch = try Scratch()
         let store = try ArchiveStore(url: scratch.path("big/archive.sqlite"))
         for start in stride(from: 0, to: 100_000, by: 2_000) {

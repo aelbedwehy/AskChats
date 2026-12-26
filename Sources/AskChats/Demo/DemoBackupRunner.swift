@@ -5,21 +5,32 @@ enum DemoScenario: Equatable, Sendable {
 }
 
 /// Pretends to read messages. Reads and writes nothing outside the demo archive.
-struct DemoBackupRunner: BackupRunning {
+struct DemoBackupRunner: SyncRunning {
     static let total = 12_480
     private static let step = 800
 
     let archive: DemoArchive
+
     func run(
-        source: DetectedSource, approval: BackupApproval,
-        onProgress: @escaping @Sendable (BackupProgress) async -> Void
-    ) async throws -> MergeResult {
-        guard source.readiness == .ready else { throw SourceError.notReady(source.readiness) }
+        _ source: DetectedSource, approval: BackupApproval, onStep: @escaping @Sendable (SyncStep) async -> Void
+    ) async throws -> SyncReport {
+        guard source.canSync else { throw SourceError.notReady(source.readiness) }
+        await onStep(.openingWhatsApp)
+        try await Task.sleep(for: .milliseconds(300))
         for done in stride(from: 0, through: Self.total, by: Self.step) {
-            await onProgress(BackupProgress(done: done, total: Self.total))
+            await onStep(.readingMessages(done: done, total: Self.total))
             try await Task.sleep(for: .milliseconds(60))
         }
         archive.recordBackup(of: approval.account)
-        return MergeResult(added: 142, updated: 3, keptAfterDeletion: 1)
+        return Self.report(for: approval.account, source: source.title)
+    }
+
+    static func report(for account: AccountID, source: String) -> SyncReport {
+        var report = SyncReport(
+            account: account, source: source, finishedAt: .now,
+            messages: MergeResult(added: 142, updated: 3, keptAfterDeletion: 1), newestMessageAt: .now, isUpToDate: true)
+        report.filesSaved = 18
+        report.picturesRead = 12
+        return report
     }
 }

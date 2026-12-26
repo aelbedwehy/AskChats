@@ -39,8 +39,8 @@ extension ArchiveStore {
         for path in freed { try media.delete(path) }
     }
 
-    public func mediaWanted(account: AccountID, kinds: Set<MessageKind>, limit: Int) throws -> [MediaRequest] {
-        try database.read { try MediaQueries.wanted($0, account: account, kinds: kinds, limit: limit) }
+    public func mediaWanted(account: AccountID, kinds: Set<MessageKind>, limit: Int, now: Date = .now) throws -> [MediaRequest] {
+        try database.read { try MediaQueries.wanted($0, account: account, kinds: kinds, limit: limit, now: now) }
     }
 
     public func mediaSaved(_ id: Int64, path: String) throws { try database.write { try MediaQueries.saved($0, id: id, path: path) } }

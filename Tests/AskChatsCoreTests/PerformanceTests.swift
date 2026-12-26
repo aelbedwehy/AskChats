@@ -24,7 +24,7 @@ import Testing
         return (value, seconds)
     }
 
-    @Test func staysFastWithAHundredThousandMessages() throws {
+    @Test(.timing) func staysFastWithAHundredThousandMessages() throws {
         let scratch = try Scratch()
         let store = try ArchiveStore(url: scratch.path("big/archive.sqlite"))
         try timed("seed 100,000") {

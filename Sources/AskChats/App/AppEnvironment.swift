@@ -8,9 +8,13 @@ struct AppEnvironment: Sendable {
     var isDemo: Bool
     var archive: any ArchiveReading
     var scanner: any SourceScanner
-    var backups: any BackupRunning
+    var runner: any SyncRunning
     /// `nil` when the archive lives in memory.
     var archiveFolder: URL?
+    /// Where the tool, agents and Firefox reach the app. `nil` in the demo.
+    var link: URL?
+    /// Erases deleted chats whose 30 days are over.
+    var upkeep: @Sendable () async -> Void = {}
     var exportArchive: Transfer
     var importArchive: Transfer
 
@@ -25,10 +29,22 @@ struct AppEnvironment: Sendable {
             _ = try ArchiveImporter.importArchive(from: url, into: store, mediaRoot: media)
         }
 
+        let bridge = FirefoxBridge.shared
+        let opener = SourceOpener(hasOpenTab: { source in
+            guard source.kind == .firefox else { return false }
+            return await bridge.tabs().contains { $0.number == source.account }
+        })
+        let runner = SyncRunner(
+            store: store, media: MediaFolder(root: media), freshener: Freshener(opener: opener),
+            makeReader: { try SourceReaderFactory.reader(for: $0, firefox: bridge) })
+
         return AppEnvironment(
             isDemo: false, archive: store, scanner: CombinedScanner(environment: .live()),
-            backups: EngineBackupRunner(engine: BackupEngine(store: store), makeReader: SourceReaderFactory.reader(for:)),
-            archiveFolder: folders.root, exportArchive: exportArchive, importArchive: importArchive
+            runner: runner,
+            archiveFolder: folders.root, link: folders.link,
+            // A failure here changes nothing the user sees; the next check tries again.
+            upkeep: { try? store.eraseExpiredRemovals(media: MediaFolder(root: media)) },
+            exportArchive: exportArchive, importArchive: importArchive
         )
     }
 
@@ -37,7 +53,7 @@ struct AppEnvironment: Sendable {
         return AppEnvironment(
             isDemo: true, archive: archive,
             scanner: DemoScanner(findsNothing: scenario == .noWhatsApp),
-            backups: DemoBackupRunner(archive: archive),
+            runner: DemoBackupRunner(archive: archive),
             archiveFolder: nil, exportArchive: { _ in }, importArchive: { _ in }
         )
     }

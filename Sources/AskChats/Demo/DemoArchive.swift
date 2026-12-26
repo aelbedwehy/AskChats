@@ -14,9 +14,16 @@ final class DemoArchive: ArchiveReading {
         var label: String?
         var lastBackupAt: Date?
         var chats: [StoredChat]
+        var mode = SyncMode.ask
+    }
+
+    private struct StoredRemoval: Sendable {
+        var removal: Removal
+        var chats: [StoredChat]
     }
 
     private let accountsLock: OSAllocatedUnfairLock<[StoredAccount]>
+    private let removalsLock = OSAllocatedUnfairLock<[StoredRemoval]>(initialState: [])
 
     init(isEmpty: Bool = false, now: Date = .now) {
         var factory = DemoMessageFactory(now: now)
@@ -34,7 +41,8 @@ final class DemoArchive: ArchiveReading {
         accountsLock.withLock { $0 }.map { account in
             DemoRecords.account(
                 account.id, label: account.label, chats: account.chats.count,
-                messages: account.chats.reduce(0) { $0 + $1.messages.count }, lastBackupAt: account.lastBackupAt
+                messages: account.chats.reduce(0) { $0 + $1.messages.count }, lastBackupAt: account.lastBackupAt,
+                mode: account.mode
             )
         }
     }
@@ -44,6 +52,75 @@ final class DemoArchive: ArchiveReading {
             guard let index = accounts.firstIndex(where: { $0.id == account }) else { return }
             accounts[index].label = label
         }
+    }
+
+    func setMode(_ mode: SyncMode, for account: AccountID) throws {
+        accountsLock.withLock { accounts in
+            if let index = accounts.firstIndex(where: { $0.id == account }) {
+                accounts[index].mode = mode
+            } else {
+                accounts.append(StoredAccount(id: account, label: nil, lastBackupAt: nil, chats: [], mode: mode))
+            }
+        }
+    }
+
+    func previewRemoval(_ request: RemovalRequest) throws -> RemovalPreview {
+        let messages = split(request).removed.flatMap(\.messages)
+        let dates = messages.compactMap(\.message.sentAt)
+        return RemovalPreview(
+            chats: Set(messages.map(\.message.key.chatID)).count, messages: messages.count,
+            oldest: dates.min(), newest: dates.max())
+    }
+
+    func remove(_ request: RemovalRequest, at date: Date) throws -> Removal? {
+        let (kept, removed) = split(request)
+        let count = removed.reduce(0) { $0 + $1.messages.count }
+        guard count > 0 else { return nil }
+        accountsLock.withLock { accounts in
+            guard let index = accounts.firstIndex(where: { $0.id == request.account }) else { return }
+            accounts[index].chats = kept
+        }
+        return removalsLock.withLock { removals in
+            let id = (removals.map(\.removal.id).max() ?? 0) + 1
+            let removal = Removal(id: id, request: request, messages: count, removedAt: date)
+            removals.append(StoredRemoval(removal: removal, chats: removed))
+            return removal
+        }
+    }
+
+    func restore(removal id: Int64) throws {
+        let stored = removalsLock.withLock { removals in
+            removals.firstIndex { $0.removal.id == id }.map { removals.remove(at: $0) }
+        }
+        guard let stored else { throw StoreError.unknownRemoval(id) }
+        accountsLock.withLock { accounts in
+            guard let index = accounts.firstIndex(where: { $0.id == stored.removal.request.account }) else { return }
+            for chat in stored.chats {
+                if let place = accounts[index].chats.firstIndex(where: { $0.chat.id == chat.chat.id }) {
+                    accounts[index].chats[place].messages = chat.messages + accounts[index].chats[place].messages
+                } else {
+                    accounts[index].chats.append(chat)
+                }
+            }
+        }
+    }
+
+    func removals() throws -> [Removal] { removalsLock.withLock { $0.map(\.removal) }.reversed() }
+
+    private func split(_ request: RemovalRequest) -> (kept: [StoredChat], removed: [StoredChat]) {
+        var kept: [StoredChat] = [], removed: [StoredChat] = []
+        for chat in storedChats(request.account) {
+            var stays = chat, goes = chat
+            let isMeant = request.chatID == nil || request.chatID == chat.chat.id
+            goes.messages = isMeant ? chat.messages.filter { message in
+                request.before.map { (message.message.sentAt ?? .distantFuture) < $0 } ?? true
+            } : []
+            let gone = Set(goes.messages.map(\.rowID))
+            stays.messages = chat.messages.filter { !gone.contains($0.rowID) }
+            if !stays.messages.isEmpty { kept.append(stays) }
+            if !goes.messages.isEmpty { removed.append(goes) }
+        }
+        return (kept, removed)
     }
 
     /// What a finished demo backup changes.

@@ -14,8 +14,8 @@ struct BackupSheet: View {
             number
             switch backup.stage {
             case .confirm: confirm
-            case .running(let progress): running(progress)
-            case .finished(let result): finished(result)
+            case .running(let step): running(step)
+            case .finished(let report): finished(report)
             case .failed(let advice): failed(advice)
             }
         }
@@ -68,28 +68,26 @@ struct BackupSheet: View {
         }
     }
 
-    private func running(_ progress: BackupProgress?) -> some View {
+    private func running(_ step: SyncStep?) -> some View {
         VStack(spacing: Theme.Spacing.m) {
             Text(Strings.Backup.runningTitle).font(.title3.weight(.semibold))
-            if let progress, progress.total > 0 {
-                ProgressView(value: Double(min(progress.done, progress.total)), total: Double(progress.total))
-                Text(Strings.Backup.progress(done: progress.done, total: progress.total))
-                    .font(.callout).monospacedDigit()
+            if let part = step?.fraction {
+                ProgressView(value: part)
             } else {
                 ProgressView().controlSize(.small)
-                Text(Strings.Backup.preparing).font(.callout)
             }
+            Text(Strings.Sync.step(step)).font(.callout).monospacedDigit()
             Text(Strings.Backup.keepOpen).font(.callout).foregroundStyle(.secondary)
             Button(Strings.Backup.stop) { backup.stop() }
         }
     }
 
-    private func finished(_ result: MergeResult) -> some View {
+    private func finished(_ report: SyncReport) -> some View {
         VStack(spacing: Theme.Spacing.m) {
             Label(Strings.Backup.finishedTitle, systemImage: "checkmark.circle.fill")
                 .font(.title3.weight(.semibold))
                 .foregroundStyle(Theme.Colors.accent)
-            Text(Formatting.summary(of: result)).multilineTextAlignment(.center)
+            Text(Formatting.summary(of: report.messages)).multilineTextAlignment(.center)
             Button(Strings.App.done) { backup.close() }
                 .keyboardShortcut(.defaultAction)
                 .controlSize(.large)

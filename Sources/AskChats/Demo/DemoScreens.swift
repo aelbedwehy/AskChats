@@ -14,8 +14,8 @@ enum DemoScreens {
         case .main, .empty, .nowhatsapp: break
         case .settings: router.openSettings()
         case .confirm: preview(.confirm, in: model)
-        case .progress: preview(.running(BackupProgress(done: 4_800, total: 12_480)), in: model)
-        case .result: preview(.finished(MergeResult(added: 142, updated: 3, keptAfterDeletion: 1)), in: model)
+        case .progress: preview(.running(.readingMessages(done: 4_800, total: 12_480)), in: model)
+        case .result: preview(.finished(DemoBackupRunner.report(for: DemoNumbers.shop, source: "Google Chrome")), in: model)
         case .failure: preview(.failed(sampleFailure), in: model)
         case .search: search("أوردر", in: model)
         case .noresults: search("zebra crossing", in: model)

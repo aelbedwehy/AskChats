@@ -1,4 +1,5 @@
 import Foundation
+import Testing
 @testable import AskChatsCore
 
 let accountA = AccountID(rawValue: "201000000001")!
@@ -45,4 +46,9 @@ final class Scratch: Sendable {
         try Data(text.utf8).write(to: file)
         return file
     }
+}
+
+extension Trait where Self == ConditionTrait {
+    /// Speed limits mean something only on an idle Mac, so these run on request: `TIMING=1 scripts/test.sh`.
+    static var timing: Self { .enabled(if: ProcessInfo.processInfo.environment["TIMING"] == "1", "Set TIMING=1 on an idle Mac.") }
 }

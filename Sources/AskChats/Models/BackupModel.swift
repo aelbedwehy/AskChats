@@ -13,8 +13,8 @@ struct BackupRequest: Identifiable, Equatable {
 
 enum BackupStage: Equatable {
     case confirm
-    case running(BackupProgress?)
-    case finished(MergeResult)
+    case running(SyncStep?)
+    case finished(SyncReport)
     case failed(FailureAdvice)
 
     var isRunning: Bool {
@@ -26,13 +26,12 @@ enum BackupStage: Equatable {
 final class BackupModel {
     var request: BackupRequest?
     private(set) var stage = BackupStage.confirm
-    @ObservationIgnored var onFinish: () async -> Void = {}
 
-    private let runner: any BackupRunning
+    private let sync: SyncCenter
     private var task: Task<Void, Never>?
 
-    init(runner: any BackupRunning) {
-        self.runner = runner
+    init(sync: SyncCenter) {
+        self.sync = sync
     }
 
     /// Shows the confirmation. A running backup stays in front.
@@ -46,17 +45,15 @@ final class BackupModel {
     func start(approval: BackupApproval) {
         guard stage == .confirm, let request, approval.account == request.account else { return }
         stage = .running(nil)
-        let runner = runner
         task = Task {
             do {
-                let result = try await runner.run(source: request.source, approval: approval) { [weak self] progress in
-                    await self?.update(progress)
-                }
-                stage = .finished(result)
+                stage = .finished(try await sync.run(
+                    request.source, account: approval.account,
+                    approve: { BackupApproval(userApproved: approval.account) },
+                    onStep: { [weak self] step in self?.update(step) }))
             } catch {
                 stage = .failed(FailureAdvice(Task.isCancelled ? CancellationError() : error))
             }
-            await onFinish()
         }
     }
 
@@ -75,7 +72,7 @@ final class BackupModel {
         self.request = request
     }
 
-    private func update(_ progress: BackupProgress) {
-        if stage.isRunning { stage = .running(progress) }
+    private func update(_ step: SyncStep) {
+        if stage.isRunning { stage = .running(step) }
     }
 }
